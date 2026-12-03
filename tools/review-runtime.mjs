@@ -83,6 +83,17 @@ try {
   const offline = await browser.newPage({
     viewport: { width: 1440, height: 960 },
   });
+  await offline.addInitScript(() => {
+    window.spokenSteps = [];
+    Object.defineProperty(window, 'speechSynthesis', { value: {
+      getVoices: () => [],
+      speak: line => window.spokenSteps.push(line.text),
+      cancel: () => {},
+    } });
+    Object.defineProperty(window, 'SpeechSynthesisUtterance', {
+      value: class { constructor(text) { this.text = text; } },
+    });
+  });
   offline.on('pageerror', (error) => errors.push(error.message));
   await offline.route('**/*', async (route) => {
     if (route.request().url() === 'http://offline.parking.test/')
@@ -95,8 +106,20 @@ try {
   });
   await offline.goto('http://offline.parking.test/');
   await offline.locator('#setup[open]').waitFor();
+  await offline.locator('.audio-settings summary').click();
+  assert.equal(await offline.locator('#coach-voice').isChecked(), false);
+  await offline.locator('#coach-voice').check();
   await offline.locator('#start').click();
-  await offline.waitForFunction(() => window.parkingDiagnostics?.frames > 0);
+  await offline.waitForFunction(() => window.parkingDiagnostics?.frames > 0 && window.spokenSteps.length === 1);
+  await offline.keyboard.press('r');
+  await offline.waitForFunction(() => window.spokenSteps.length === 2);
+  assert.equal(await offline.locator('#coach-title').textContent(), await offline.evaluate(() => window.spokenSteps[1]));
+  await offline.locator('#settings').click();
+  await offline.locator('#mode').selectOption('exam');
+  await offline.locator('#start').click();
+  await offline.locator('body.exam').waitFor();
+  await offline.waitForFunction(() => document.body.dataset.demoState === 'idle');
+  assert.equal(await offline.evaluate(() => window.spokenSteps.length), 2);
   assert.deepEqual(
     unexpected,
     [],
