@@ -79,7 +79,7 @@ jobs:
     name: Optional cabin snapshots
     if: (github.event_name == 'workflow_dispatch' && inputs.visual_review) || contains(github.event.head_commit.message, '[visual-check]')
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
