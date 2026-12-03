@@ -1,5 +1,7 @@
+import { playCue } from './vendor/micro-cues/audio.js';
+
 const STORE='parking-lab-audio-v1';
-const defaults={muted:false,effects:true,music:true,effectsVolume:.45,musicVolume:.22};
+const defaults={muted:false,effects:true,music:true,coach:false,effectsVolume:.45,musicVolume:.22};
 const unit=value=>Math.max(0,Math.min(1,Number(value)||0));
 const frequency=note=>440*2**((note-69)/12);
 
@@ -10,7 +12,7 @@ export class GameAudio{
     this.options={...defaults};this.active=false;this.timer=null;this.nextBeat=0;this.beat=0;this.lastBeep=0;
     try{
       const saved=JSON.parse(localStorage.getItem(STORE)||'null');
-      for(const key of ['muted','effects','music'])if(typeof saved?.[key]==='boolean')this.options[key]=saved[key];
+      for(const key of ['muted','effects','music','coach'])if(typeof saved?.[key]==='boolean')this.options[key]=saved[key];
       for(const key of ['effectsVolume','musicVolume'])if(Number.isFinite(saved?.[key]))this.options[key]=unit(saved[key]);
     }catch{}
   }
@@ -54,7 +56,11 @@ export class GameAudio{
   }
   cue(name='click'){
     if(!this.context||this.context.state!=='running'||this.options.muted||!this.options.effects)return;
-    const cues={click:[[78,0,.07,.12]],gear:[[55,0,.09,.2],[62,.065,.12,.13]],warning:[[71,0,.14,.18],[66,.14,.18,.14]],hit:[[34,0,.2,.27],[39,.025,.15,.1]],success:[[60,0,.4,.15],[64,.12,.45,.14],[67,.24,.55,.14],[72,.36,.7,.12]]};
+    if(name==='success'||name==='warning'){
+      playCue(this.context,this.effects,name==='success'?'complete':'notice');
+      return;
+    }
+    const cues={click:[[78,0,.07,.12]],gear:[[55,0,.09,.2],[62,.065,.12,.13]],hit:[[34,0,.2,.27],[39,.025,.15,.1]]};
     const t=this.context.currentTime;
     for(const [note,offset,duration,gain] of cues[name]||cues.click)this.tone(this.effects,note,t+offset,duration,gain,name==='hit'?'triangle':'sine');
   }

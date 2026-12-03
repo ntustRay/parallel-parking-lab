@@ -1,20 +1,21 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { collectModules } from './modules.mjs';
+import { collectModules, readStyles } from './modules.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const modules = await collectModules(['game.js'], root);
 const { version } = JSON.parse(
   await fs.readFile(path.join(root, 'package.json'), 'utf8'),
 );
-const css = await fs.readFile(path.join(root, 'style.css'), 'utf8');
+const css = await readStyles(root);
 const bootSource = await fs.readFile(path.join(root, 'bootstrap.js'), 'utf8');
 const appLicense = await fs.readFile(path.join(root, 'LICENSE'), 'utf8');
 const threeLicense = await fs.readFile(
   path.join(root, 'vendor/THREE-LICENSE.txt'),
   'utf8',
 );
+const cuesNotice = await fs.readFile(path.join(root, 'vendor/micro-cues/NOTICE.txt'), 'utf8');
 const assets = {};
 for (const file of ['sedan-cabin.glb', 'sedan-exterior.glb'])
   assets[file] = (await fs.readFile(path.join(root, 'assets', file))).toString(
@@ -57,7 +58,7 @@ html = html.replace(
     '<meta name="parking-build" content="offline-v' +
     version +
     '"><!-- ' +
-    (appLicense + '\nThree.js: ' + threeLicense).replaceAll('--', '—') +
+    (appLicense + '\nThree.js: ' + threeLicense + '\nmicro-cues: ' + cuesNotice).replaceAll('--', '—') +
     ' --></head>',
 );
 const destination = path.join(
