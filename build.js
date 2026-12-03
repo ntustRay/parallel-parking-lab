@@ -1,14 +1,14 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { collectModules, rewriteImports } from './tools/modules.mjs';
+import { collectModules, readStyles, rewriteImports } from './tools/modules.mjs';
 
 const root = process.cwd(),
   output = path.resolve(root, '_site');
 if (path.dirname(output) !== root)
   throw Error('Build output must be inside the project');
 const modules = await collectModules(['bootstrap.js']);
-const css = await fs.readFile('style.css', 'utf8'),
+const css = await readStyles(root),
   html = await fs.readFile('index.html', 'utf8'),
   analytics = await fs.readFile('tools/pages-analytics.js', 'utf8');
 const assets = await Promise.all(
@@ -39,6 +39,7 @@ for (const { file, source } of modules) {
   await fs.writeFile(destination, content, 'utf8');
 }
 await fs.copyFile('vendor/THREE-LICENSE.txt',path.join(output,'vendor/THREE-LICENSE.txt'));
+await fs.copyFile('vendor/micro-cues/NOTICE.txt', path.join(output, 'vendor/micro-cues/NOTICE.txt'));
 await fs.mkdir(path.join(output, 'assets', hash), { recursive: true });
 for (const { file, data } of assets)
   await fs.writeFile(path.join(output, 'assets', hash, file), data);

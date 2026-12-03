@@ -6,6 +6,7 @@ import {
   COURSE_NAMES,
 } from './courses.js';
 import { GameAudio } from './audio.js';
+import { CoachVoice } from './coach-voice.js';
 import { bindShortcuts, editingTarget } from './shortcuts.js';
 import { lessonProgress, lessonContent, observationYaw } from './lessons.js';
 import { advanceLook } from './view.js';
@@ -16,6 +17,7 @@ import { advanceSimulation } from './simulation.js';
 import { clamp, drivingInput, CAR, proximity } from './physics.js';
 window.parkingBoot?.stage('正在建立車輛、道路與後視鏡…');
 const audio = new GameAudio();
+const coachVoice = new CoachVoice();
 const $ = (id) => document.getElementById(id);
 const renderSystem = await createRenderSystem($('world'));
 Object.defineProperty(window, 'parkingDiagnostics', {
@@ -213,6 +215,7 @@ function setView(v) {
   }
 }
 function reset() {
+  coachVoice.reset();
   readyNotified = false;
   document.body.classList.remove('parking-success');
   demoFrames = null;
@@ -306,10 +309,12 @@ function clearInput() {
   for (const id of ['throttle', 'brake']) $(id).classList.remove('pressed');
 }
 window.addEventListener('blur', clearInput);
+window.addEventListener('pagehide', () => coachVoice.stop());
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     clearInput();
     audio.setActive(false);
+    coachVoice.stop();
   }
   last = performance.now();
 });
@@ -794,6 +799,8 @@ function frame(now) {
     $('result').open ||
     $('shortcuts').open;
   audio.setActive(!paused && !demoPaused && !document.hidden);
+  const coachEnabled = audio.active && audio.options.coach && !audio.options.muted && !exam && !demonstrated;
+  if (!coachEnabled) coachVoice.stop();
   if (!paused && !drag) {
     const head = advanceLook(
       {
@@ -882,6 +889,7 @@ function frame(now) {
   ui += dt;
   if (ui > 0.06) {
     update();
+    if (coachEnabled) coachVoice.announce(manualLessonPhase, $('coach-title').textContent);
     ui = 0;
   }
   hazardLit = hazards && Math.floor(now / 500) % 2 === 0;
@@ -1015,6 +1023,9 @@ function initialiseFeedback() {
     $('music-toggle').textContent = o.music ? '音樂開' : '音樂關';
     $('music-toggle').setAttribute('aria-pressed', String(o.music));
     $('effects-enabled').checked = o.effects;
+    $('coach-voice').disabled = !coachVoice.available;
+    $('coach-voice').checked = coachVoice.available && o.coach;
+    $('coach-voice-unavailable').hidden = coachVoice.available;
     $('music-enabled').checked = o.music;
     for (const [id, key] of [
       ['effects-volume', 'effectsVolume'],
@@ -1035,6 +1046,7 @@ function initialiseFeedback() {
   };
   for (const [id, key] of [
     ['effects-enabled', 'effects'],
+    ['coach-voice', 'coach'],
     ['music-enabled', 'music'],
   ])
     $(id).onchange = (e) => {

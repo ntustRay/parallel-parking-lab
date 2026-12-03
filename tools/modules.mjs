@@ -41,3 +41,9 @@ export async function collectModules(entries, root = process.cwd()) {
   for (const file of entries) await visit(file);
   return modules;
 }
+
+export async function readStyles(root) {
+  const style = await fs.readFile(path.join(root, 'style.css'), 'utf8');
+  const shared = await fs.readFile(path.join(root, 'vendor/micro-cues/ui.css'), 'utf8');
+  return style.replace("@import url('./vendor/micro-cues/ui.css');", () => shared);
+}
