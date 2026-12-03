@@ -117,8 +117,10 @@ try {
   await offline.locator('#settings').click();
   await offline.locator('#mode').selectOption('exam');
   await offline.locator('#start').click();
-  await offline.locator('body.exam').waitFor();
-  await offline.waitForFunction(() => document.body.dataset.demoState === 'idle');
+  await offline.locator('body.exam').waitFor({ state: 'attached' });
+  await offline.keyboard.press('r');
+  await offline.waitForFunction(() => document.querySelector('#coach').dataset.lessonPhase === '1');
+  await offline.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   assert.equal(await offline.evaluate(() => window.spokenSteps.length), 2);
   assert.deepEqual(
     unexpected,
