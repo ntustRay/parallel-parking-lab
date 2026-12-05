@@ -1,0 +1,15 @@
+{
+  "publishWorkflow": true,
+  "annotations": [
+    {
+      "from": ".",
+      "to": "tools",
+      "kind": "build",
+      "label": "發佈建置從 bootstrap 追蹤瀏覽器模組",
+      "evidence": {
+        "path": "build.js",
+        "fragment": "const modules = await collectModules(['bootstrap.js']);"
+      }
+    }
+  ]
+}

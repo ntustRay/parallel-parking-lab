@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "kind": "web-app",
+  "entrypoints": [
+    {
+      "path": "bootstrap.js",
+      "purpose": "啟動遊戲並管理首幀載入狀態"
+    },
+    {
+      "path": "game.js",
+      "purpose": "連接輸入、模擬更新、鏡頭與計分"
+    },
+    {
+      "path": "simulation.js",
+      "purpose": "推進物理、碰撞與課程狀態"
+    },
+    {
+      "path": "renderer.js",
+      "purpose": "建立主畫面與後視鏡的共用渲染系統"
+    },
+    {
+      "path": "agents/architecture/README.md",
+      "purpose": "專案架構、主要流程與修改入口"
+    }
+  ],
+  "commands": {
+    "test": "npm test",
+    "build": "npm run build",
+    "offline": "npm run build:offline"
+  }
+}
