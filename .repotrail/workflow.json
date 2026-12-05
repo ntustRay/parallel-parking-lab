@@ -1,0 +1,142 @@
+{
+  "schema": "repotrail/workflow-v1",
+  "snapshotId": "c8f4e5e2d8fd90a5918c34a8d8b901918b8757432aa27a606e5e08c46ab44d0f",
+  "partial": false,
+  "totals": {
+    "modules": 6,
+    "connections": 9,
+    "annotations": 1
+  },
+  "modules": [
+    {
+      "id": ".",
+      "label": "根目錄"
+    },
+    {
+      "id": ".github",
+      "label": ".github"
+    },
+    {
+      "id": "e2e",
+      "label": "e2e"
+    },
+    {
+      "id": "models",
+      "label": "models"
+    },
+    {
+      "id": "tests",
+      "label": "tests"
+    },
+    {
+      "id": "tools",
+      "label": "tools"
+    }
+  ],
+  "connections": [
+    {
+      "from": "tests",
+      "to": ".",
+      "kind": "calls",
+      "count": 103,
+      "evidence": {
+        "path": "tests/cabin.test.js",
+        "line": 15
+      }
+    },
+    {
+      "from": "tests",
+      "to": ".",
+      "kind": "imports",
+      "count": 75,
+      "evidence": {
+        "path": "tests/cabin.test.js",
+        "line": 4
+      }
+    },
+    {
+      "from": "e2e",
+      "to": ".",
+      "kind": "calls",
+      "count": 11,
+      "evidence": {
+        "path": "e2e/cabin-geometry.spec.js",
+        "line": 19
+      }
+    },
+    {
+      "from": "models",
+      "to": ".",
+      "kind": "imports",
+      "count": 10,
+      "evidence": {
+        "path": "models/cabin-details.js",
+        "line": 2
+      }
+    },
+    {
+      "from": ".",
+      "to": "tools",
+      "kind": "imports",
+      "count": 4,
+      "evidence": {
+        "path": "build.js",
+        "line": 4
+      }
+    },
+    {
+      "from": "tools",
+      "to": "models",
+      "kind": "imports",
+      "count": 4,
+      "evidence": {
+        "path": "tools/build-model.mjs",
+        "line": 8
+      }
+    },
+    {
+      "from": ".",
+      "to": "tools",
+      "kind": "calls",
+      "count": 3,
+      "evidence": {
+        "path": "build.js",
+        "line": 10
+      }
+    },
+    {
+      "from": "models",
+      "to": ".",
+      "kind": "calls",
+      "count": 2,
+      "evidence": {
+        "path": "models/cabin-model.js",
+        "line": 73
+      }
+    },
+    {
+      "from": "tools",
+      "to": "models",
+      "kind": "calls",
+      "count": 2,
+      "evidence": {
+        "path": "tools/build-model.mjs",
+        "line": 102
+      }
+    }
+  ],
+  "annotations": [
+    {
+      "from": ".",
+      "to": "tools",
+      "label": "發佈建置從 bootstrap 追蹤瀏覽器模組",
+      "kind": "build",
+      "state": "current",
+      "reason": "verified",
+      "evidence": {
+        "path": "build.js",
+        "line": 10
+      }
+    }
+  ]
+}
