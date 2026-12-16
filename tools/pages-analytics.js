@@ -2,6 +2,19 @@ document.addEventListener("DOMContentLoaded", () => {
   const measurementId = 'G-RGBJR3XSSC';
   window.MRConsent.mountSite("parallel-parking-lab", measurementId, startAnalytics);
 
+  // Native modal dialogs make the rest of the document inert, even at a higher z-index.
+  const notice = document.querySelector('[data-mr-consent="parallel-parking-lab"]');
+  if (notice) {
+    const dialogs = Array.from(document.querySelectorAll('dialog'));
+    const placeNotice = () => {
+      const target = dialogs.find(dialog => dialog.matches(':modal')) || document.body;
+      if (notice.parentElement !== target) target.append(notice);
+    };
+    const observer = new MutationObserver(placeNotice);
+    for (const dialog of dialogs) observer.observe(dialog, { attributes: true, attributeFilter: ['open'] });
+    placeNotice();
+  }
+
   function startAnalytics() {
     const path = '/parallel-parking-lab/';
     const origin = 'https://ntustray.github.io';
