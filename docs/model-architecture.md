@@ -11,7 +11,7 @@
 | camera-rig.js | 各視角位置與投影；由呼叫端提供畫面邊界 |
 | render-layout.js | DOM 尺寸、俯視安全區、可拖曳方向盤的位置 |
 | renderer.js | 明確建立一個 RenderSystem，共用 WebGL context 與鏡面 render targets |
-| scene.js | 依課程程序生成道路、車位、障礙物與軌跡 |
+| scene.js、streetscape.js | 依課程程序生成道路、車位、障礙物與軌跡 |
 | game.js | 操作、示範、介面與固定時間步長的協調 |
 
 ## 每幀的順序
@@ -27,13 +27,15 @@
 
 ## 幾何成本
 
-與 v2.0.2 的製作結果比較，單一車艙由 160 個 mesh 降為 64 個（含儀表與兩面動態鏡面）；單一車外由 53 個降為 27 個（含接地陰影）。新增座椅與門板細節後，車艙約 28,244 triangles，仍在 35,000 預算內。這些是模型網格數，不等於整場景 draw calls 或實測 FPS。
+v2.3.0 的車艙 GLB 有 23 個 mesh、21,428 個三角形，另由遊戲加上三個動態顯示面。車外 GLB 有 29 個 mesh、15,712 個三角形。兩者合計約 0.82 MB。實際數字見 [model-budget.json](../assets/model-budget.json)。
+
+街道遠端的停車不參與碰撞。它們共用車身與玻璃網格，車輪與靜態燈組合併為一個帶頂點色彩的網格。每輛遠車共三個 mesh，另加接地陰影。玩家和相鄰車保留完整細節。這些數字不等於 GPU 實測 FPS。
 
 ## 模型資源的所有權
 
 車輛共用 GLB geometry；每台車擁有自己的車漆與動態車燈 material。移除障礙物只釋放該車私有的 material 與接地陰影 geometry，避免把其他車仍在使用的網格一起 dispose。
 
-靜態車艙以相同材質合併網格；方向盤保留獨立 pivot，儀表和鏡面透過具名 anchor 接上。網格製作來源在 models/ 與 cabin-shell.js，建置使用與現有引擎相同的 Three.js r180 官方 GLTFExporter。
+靜態車艙以相同材質合併網格；方向盤保留獨立 pivot，儀表和鏡面透過具名 anchor 接上。`tools/build-model.mjs` 將車輛規格及收角輪廓交給 `models/sedan.py`，由 Blender 匯出。建置網站時直接使用 repo 中的資產。
 
 ## 替換模型
 
@@ -46,4 +48,4 @@
 
 預設 CI 維持 unit tests 與建置。只有手動 visual_review 或 [visual-check] 提交才啟動瀏覽器，擷取四向畫面並驗證換視角、換課程、場景更新次數與離線 HTML 零外部請求。
 
-本次瀏覽器驗收與 CPU 提交時間紀錄見 [runtime-review.json](screenshots/runtime-review.json)。
+v2.3.0 的瀏覽器驗收與 CPU 提交時間紀錄見 [runtime-review.json](screenshots/runtime-review.json)。

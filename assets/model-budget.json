@@ -1,14 +1,14 @@
 {
   "cabin": {
-    "bytes": 1011368,
-    "meshes": 61,
-    "staticMaterials": 45,
-    "triangles": 28238
+    "bytes": 465476,
+    "meshes": 23,
+    "materials": 15,
+    "triangles": 21428
   },
   "exterior": {
-    "bytes": 317964,
-    "meshes": 26,
-    "staticMaterials": 6,
-    "triangles": 5736
+    "bytes": 352768,
+    "meshes": 29,
+    "materials": 11,
+    "triangles": 15712
   }
 }

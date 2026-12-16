@@ -68,3 +68,39 @@ test('each vehicle owns paint and lights while sharing immutable mesh geometry',
     a.userData.frontWheels[1].rotation.y,
   );
 });
+
+test('Blender exterior keeps ground contact, overhangs and the turning pivots', async () => {
+  const model = await loadModel('sedan-exterior.glb');
+  model.updateMatrixWorld(true);
+  const bounds = new THREE.Box3().setFromObject(model, true);
+  const near = (a, b) => assert.ok(Math.abs(a - b) < .0001, a + ' != ' + b);
+  near(bounds.min.y, 0);
+  near(bounds.max.y, CAR.height);
+  near(bounds.min.z, -CAR.length / 2);
+  near(bounds.max.z, CAR.length / 2);
+  for (const s of ['left', 'right']) {
+    const front = model.getObjectByName('front-wheel-' + s);
+    const rear = model.getObjectByName('rear-wheel-' + s);
+    near(front.position.z, -CAR.length / 2 + CAR.front);
+    near(rear.position.z, CAR.length / 2 - CAR.rear);
+    near(rear.position.z - front.position.z, CAR.wheelbase);
+    for (const wheel of [front, rear]) {
+      near(wheel.position.x, (s === 'left' ? -1 : 1) * CAR.track / 2);
+      near(new THREE.Box3().setFromObject(wheel, true).min.y, 0);
+    }
+  }
+});
+
+test('speed, gear and brake readouts clear the steering rim and column at rest', async () => {
+  const model = await loadModel('sedan-cabin.glb');
+  model.updateMatrixWorld(true);
+  const eye = new THREE.Vector3(CABIN.eyeX, CABIN.eyeHeight, -CABIN.eyeForward);
+  const screen = model.getObjectByName('instrument-display');
+  for (const [x, y] of [[480, 64], [410, 110], [550, 110], [480, 238], [257, 211], [703, 211]]) {
+    const target = screen.localToWorld(new THREE.Vector3(
+      (x / 960 - .5) * .49, (.5 - y / 340) * .156, 0,
+    ));
+    const ray = new THREE.Raycaster(eye, target.clone().sub(eye).normalize(), .06, eye.distanceTo(target));
+    assert.equal(ray.intersectObject(model, true).length, 0, 'obstructed readout at ' + x + ', ' + y);
+  }
+});

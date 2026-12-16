@@ -1,6 +1,7 @@
 import * as THREE from './vendor/three.module.min.js';
 import { step, CAR, ROAD, bodyHalfWidth, collision } from './physics.js';
-import { createExterior, updateExterior } from './vehicle-view.js';
+import { asphalt, plantTrees, roadBlock, shopGlass, skyline } from './streetscape.js';
+import { backdropTemplate, createExterior, updateExterior } from './vehicle-view.js';
 export { THREE };
 
 const boxGeometry = new THREE.BoxGeometry(1, 1, 1);
@@ -56,27 +57,6 @@ function box(parent, color, x, y, z, w, h, d) {
   return mesh(boxGeometry, color, x, y, z, w, h, d, parent);
 }
 
-function roadTexture() {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 256;
-  const ctx = canvas.getContext('2d'),
-    pixels = ctx.createImageData(256, 256);
-  let seed = 9211;
-  for (let i = 0; i < pixels.data.length; i += 4) {
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    const shade = 45 + (seed % 13);
-    pixels.data[i] = shade;
-    pixels.data[i + 1] = shade + 3;
-    pixels.data[i + 2] = shade + 5;
-    pixels.data[i + 3] = 255;
-  }
-  ctx.putImageData(pixels, 0, 0);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  texture.repeat.set(8, 70);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
-}
 function pavementTexture() {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 256;
@@ -105,11 +85,12 @@ function signTexture(text, background, foreground) {
   c.strokeStyle = foreground + '66';
   c.lineWidth = 3;
   c.strokeRect(10, 10, 492, 108);
-  c.font = '600 44px sans-serif';
+  c.font = text === 'P' ? 'bold 96px sans-serif' : '600 52px sans-serif';
+  if (text === 'P') { c.translate(256, 0); c.scale(4, 1); c.translate(-256, 0); }
   c.textAlign = 'center';
   c.textBaseline = 'middle';
   c.fillStyle = foreground;
-  c.fillText(text, 256, 65);
+  c.fillText(text, 256, 65, 460);
   const t = new THREE.CanvasTexture(canvas);
   t.colorSpace = THREE.SRGBColorSpace;
   return new THREE.MeshStandardMaterial({ map: t, roughness: 0.8 });
@@ -205,7 +186,7 @@ class Batches {
     const key = color + '-' + geometry.id;
     let list = this.items.get(key);
     if (!list) {
-      list = { mat: material(color), geometry, transforms: [] };
+      list = { mat: materials.get(color) ?? material(color), geometry, transforms: [] };
       this.items.set(key, list);
     }
     position.set(x, y, z);
@@ -227,8 +208,10 @@ class Batches {
 }
 
 export function createWorld(assets) {
-  const makeCar = (color) => {
-    const vehicle = createExterior(assets.exterior, color);
+  let backdrop;
+  const makeCar = (color, distant = false) => {
+    if (distant) backdrop ??= backdropTemplate(assets.exterior);
+    const vehicle = createExterior(distant ? backdrop : assets.exterior, color);
     const shadow = new THREE.Mesh(
       new THREE.PlaneGeometry(CAR.width * 1.35, CAR.length * 1.08),
       contactShadow(),
@@ -240,12 +223,12 @@ export function createWorld(assets) {
   };
   const world = new THREE.Scene();
   world.background = new THREE.Color('#a9cee6');
-  world.fog = new THREE.Fog('#c1d9e7', 65, 190);
+  world.fog = new THREE.Fog('#d4e0e3', 29, 158);
   world.environment = daylightEnvironment();
-  world.environmentIntensity = 0.45;
-  world.add(new THREE.HemisphereLight('#e4eff5', '#8e9b7e', 2.1));
-  const sun = new THREE.DirectionalLight('#fff0d4', 3.2);
-  sun.position.set(-24, 38, -12);
+  world.environmentIntensity = 0.62;
+  world.add(new THREE.HemisphereLight('#e0ecfd', '#aaa198', 1.54));
+  const sun = new THREE.DirectionalLight('#fff1de', 3.55);
+  sun.position.set(-17, 38, -28);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.camera.left = -28;
@@ -265,20 +248,20 @@ export function createWorld(assets) {
       side: THREE.BackSide,
       depthWrite: false,
       uniforms: {
-        top: { value: new THREE.Color('#267bd4') },
-        horizon: { value: new THREE.Color('#88bfe7') },
+        top: { value: new THREE.Color('#2776ba') },
+        horizon: { value: new THREE.Color('#c9dce8') },
       },
       vertexShader:
         'varying vec3 vPosition;void main(){vPosition=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
       fragmentShader:
-        'varying vec3 vPosition;uniform vec3 top;uniform vec3 horizon;void main(){vec3 d=normalize(vPosition);float h=pow(max(d.y,0.0),.55);vec3 c=mix(horizon,top,h);float sun=pow(max(dot(d,normalize(vec3(-24.,38.,-12.))),0.),300.);c+=vec3(1.,.86,.65)*sun*.55;gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}',
+        'varying vec3 vPosition;uniform vec3 top;uniform vec3 horizon;void main(){vec3 d=normalize(vPosition);float h=pow(max(d.y,0.0),.55);vec3 c=mix(horizon,top,h);float sun=pow(max(dot(d,normalize(vec3(-17.,38.,-28.))),0.),300.);c+=vec3(1.,.86,.65)*sun*.55;gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}',
     }),
   );
   sky.material.fog = false;
   world.add(sky);
   const street = new THREE.Group();
   world.add(street);
-  const player = makeCar('#326576');
+  const player = makeCar('#176371');
   world.add(player);
   const bay = new THREE.Group();
   world.add(bay);
@@ -287,8 +270,12 @@ export function createWorld(assets) {
   if (!materials.has('road'))
     materials.set(
       'road',
-      new THREE.MeshStandardMaterial({ map: roadTexture(), roughness: 1 }),
+      new THREE.MeshStandardMaterial({ map: asphalt(), roughness: .91 }),
     );
+  if (!materials.has('storefront'))
+    materials.set('storefront', new THREE.MeshStandardMaterial({
+      map: shopGlass(), roughness: .25, metalness: .28,
+    }));
   if (!materials.has('pavement'))
     materials.set(
       'pavement',
@@ -327,7 +314,7 @@ export function buildStreet(state, side) {
   );
   ground.receiveShadow = true;
   const road = mesh(
-    boxGeometry,
+    roadBlock(ROAD.curb - ROAD.oppositeCurb, 180),
     state.roadMaterial,
     ((ROAD.curb + ROAD.oppositeCurb) / 2) * side,
     -0.035,
@@ -436,7 +423,7 @@ export function buildStreet(state, side) {
         }
       for (const dz of [-2.4, 2.4]) {
         batch.add(
-          '#566c73',
+          'storefront',
           wall - side * bank * 0.13,
           1.47,
           z + dz,
@@ -454,32 +441,23 @@ export function buildStreet(state, side) {
           0.07,
         );
       }
+      const outward = side * bank;
+      for (let y = 3.1; y < ht - 2; y += 4.4) {
+        const balconyZ = z + (i % 2 ? 2.1 : -2.1);
+        batch.add('#b5b8b1', wall - outward * .44, y, balconyZ, .93, .13, 4.24);
+        batch.add('#45535a', wall - outward * .89, y + .86, balconyZ, .055, .059, 4.19);
+        for (let j = -5; j <= 5; j++)
+          batch.add('#45535a', wall - outward * .87, y + .43, balconyZ + j * .4, .044, .86, .044);
+      }
       if (i % 3 === 0) {
-        const sign = box(
-          group,
-          signTexture(
-            ['MORNING COFFEE', 'PARKSIDE', 'FLOWER & LEAF'][i % 3],
-            ['#274f52', '#3c526a', '#556a50'][i % 3],
-            '#f5efdf',
-          ),
-          wall - side * bank * 0.18,
-          2.8,
-          z,
-          0.05,
-          0.55,
-          7.1,
-        );
-        sign.material = Array(6).fill(material('#d9dacd'));
+        const shop = (Math.floor(i / 3) + Number(right)) % 3;
         const face = new THREE.Mesh(
-          new THREE.PlaneGeometry(6.8, 0.5),
-          signTexture(
-            i % 2 ? 'PARKSIDE' : 'MORNING COFFEE',
-            '#2b5055',
-            '#f4eddb',
-          ),
+          new THREE.PlaneGeometry(6.8, .54),
+          signTexture(['晨光咖啡', '公園書店', '日和花房'][shop],
+                      ['#284d47', '#35465a', '#7e523b'][shop], '#f7efda'),
         );
-        face.position.set(wall - side * bank * 0.22, 2.8, z);
-        face.rotation.y = right ? -Math.PI / 2 : Math.PI / 2;
+        face.position.set(wall - outward * .22, 2.88, z);
+        face.rotation.y = -outward * Math.PI / 2;
         group.add(face);
         const canopy = box(
           group,
@@ -494,29 +472,14 @@ export function buildStreet(state, side) {
         canopy.rotation.z = bank * side * 0.08;
       }
     }
+  const trees = [];
   for (let i = 0; i < 12; i++)
     for (const bank of [-1, 1]) {
-      const x = (bank === 1 ? 7.7 : -9.2) * side,
+      const x = (bank === 1 ? 6.65 : -8.31) * side,
         z = -50 + i * 10;
-      batch.add('#77735d', x, 1.65, z, 0.19, 3.3, 0.19, cylinderGeometry);
+      trees.push([x, z]);
       batch.add('#7e8b70', x, 0.24, z, 1.55, 0.35, 1.55);
       batch.add('#acb5a2', x, 0.1, z, 1.8, 0.13, 1.8);
-      for (let j = 0; j < 7; j++) {
-        const theta = j * 2.4,
-          rx = Math.cos(theta) * 0.78,
-          rz = Math.sin(theta) * 0.75,
-          ry = 3.3 + (j % 3) * 0.45;
-        batch.add(
-          ['#5f7b57', '#708b64', '#7f996f'][j % 3],
-          x + rx,
-          ry,
-          z + rz,
-          1.08,
-          0.99,
-          1.1,
-          sphereGeometry,
-        );
-      }
       if (i % 2 === 0) {
         const polex = (bank === 1 ? 7.9 : -9.4) * side;
         batch.add(
@@ -552,7 +515,7 @@ export function buildStreet(state, side) {
   for (const z of [-22, 20]) {
     batch.add(
       '#596b6c',
-      6.7 * side,
+      5.68 * side,
       1.8,
       z,
       0.035,
@@ -562,13 +525,13 @@ export function buildStreet(state, side) {
     );
     const pole = box(
       group,
-      signTexture('P  30 MIN', '#2c6d6a', '#ffffff'),
-      6.7 * side,
+      signTexture('P', '#18609d', '#ffffff'),
+      5.68 * side,
       3,
       z,
-      0.03,
-      0.7,
       0.55,
+      0.55,
+      0.03,
     );
     pole.castShadow = false;
   }
@@ -592,7 +555,7 @@ export function buildStreet(state, side) {
     for (const bank of [-1, 1]) {
       const index = i * 2 + (bank > 0 ? 1 : 0),
         parked = (state.backgroundCars[index] ??= state.makeCar(
-          ['#cbd2d4', '#66808b', '#ae806b', '#c2b8a6'][i % 4],
+          ['#d8d7d1', '#48667a', '#9b493c', '#c2b8a6'][i % 4], true,
         ));
       const x =
         (bank > 0
@@ -622,6 +585,10 @@ export function buildStreet(state, side) {
         );
       }
     }
+  // Tree line past the cross street, beyond the marked road.
+  for (const sign of [-1, 1])
+    for (let i = -5; i <= 5; i++)
+      trees.push([i * 3.6, sign * (92 + Math.sin(i * 13))]);
   // People and street furniture give the road an independent metre-scale cue.
   for (const z of [-26, -47, 28]) {
     const x = 6.7 * side;
@@ -632,20 +599,8 @@ export function buildStreet(state, side) {
     batch.add('#34424d', x - 0.11, 0.15, z - 0.035, 0.14, 0.09, 0.25);
     batch.add('#34424d', x + 0.11, 0.15, z - 0.035, 0.14, 0.09, 0.25);
   }
-  for (const direction of [-1, 1])
-    for (const x of [-38, 18, 57])
-      for (let i = 0; i < 5; i++) {
-        batch.add(
-          '#edf3f5',
-          x + (i - 2) * 4.5,
-          27 + (i === 2 ? 3 : i % 2 ? 1.3 : 0),
-          direction * (115 + (i % 2) * 4),
-          4.2,
-          2.5 + (i === 2 ? 1.1 : 0),
-          3.2,
-          sphereGeometry,
-        );
-      }
+  plantTrees(group, batch, cylinderGeometry, trees);
+  skyline(group, batch);
   batch.flush();
   state.side = side;
 }
@@ -658,8 +613,8 @@ function buildParkingCourt(state, scenario) {
   const edge = scenario.bounds.maxX,
     min = scenario.bounds.minX;
   box(group, '#819d85', 0, -0.18, 0, 140, 0.2, 140);
-  box(
-    group,
+  mesh(
+    roadBlock(edge - min, 32),
     state.roadMaterial,
     ((edge + min) / 2) * side,
     -0.035,
@@ -667,6 +622,7 @@ function buildParkingCourt(state, scenario) {
     edge - min,
     0.07,
     32,
+    group,
   );
   // Visible curb edges match the collision envelope exactly.
   for (const x of [min - 0.15, edge + 0.15])
@@ -717,6 +673,14 @@ function buildParkingCourt(state, scenario) {
   sign.position.set((edge + 2.38) * side, 3.7, 0);
   sign.rotation.y = (-side * Math.PI) / 2;
   group.add(sign);
+  const trees = [];
+  for (let z = -15; z <= 15; z += 6) trees.push([(min - 2.3) * side, z]);
+  for (const z of [-19, 19]) {
+    for (let x = min; x <= edge; x += 5) trees.push([x * side, z]);
+    batch.add('#899593', 0, .56, z, 38, 1.12, .21);
+  }
+  plantTrees(group, batch, cylinderGeometry, trees);
+  skyline(group, batch);
   batch.flush();
   state.side = side;
 }
@@ -732,7 +696,7 @@ function buildDrivingCourse(state, scene) {
   shape.closePath();
   const surface = new THREE.Mesh(
     new THREE.ShapeGeometry(shape),
-    material('#3c464b', 1),
+    state.roadMaterial,
   );
   surface.rotation.x = -Math.PI / 2;
   surface.position.y = 0.005;
@@ -848,12 +812,17 @@ function buildDrivingCourse(state, scene) {
   // A small training ground with low planting keeps sight lines open.
   const minX = Math.min(...area.map((p) => p.x)),
     maxX = Math.max(...area.map((p) => p.x));
+  const trees = [];
   for (const x of [minX - 3, maxX + 3])
     for (const z of [-10, 2, 14, 26]) {
-      batch.add('#686e66', x, 1.05, -z, 0.2, 2.1, 0.2, cylinderGeometry);
-      batch.add('#5c7f60', x, 2.9, -z, 2.4, 2.8, 2.4, sphereGeometry);
+      trees.push([x, -z]);
       batch.add('#bbc3b4', x, 0.18, -z, 2, 0.36, 2);
     }
+  for (let x = minX - 7; x < maxX + 8; x += 5) {
+    trees.push([x, -46], [x, 32]);
+  }
+  plantTrees(group, batch, cylinderGeometry, trees);
+  skyline(group, batch);
   batch.flush();
   const sign = new THREE.Mesh(
     new THREE.PlaneGeometry(3.4, 0.85),
@@ -890,7 +859,7 @@ export function updateWorld(
       disposeObject(v);
     }
     state.obstacles = scenario.obstacles.map((p, i) => {
-      const v = state.makeCar(i ? '#9b7d61' : '#c3c8c7');
+      const v = state.makeCar(i ? '#ac633d' : '#d5dbde');
       v.position.set(p.x, 0, -p.z);
       v.rotation.y = -p.angle;
       state.world.add(v);

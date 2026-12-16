@@ -1,5 +1,5 @@
 {
-  "version": "2.1.0",
+  "version": "2.3.0",
   "viewport": {
     "width": 1440,
     "height": 960
@@ -8,10 +8,10 @@
   "samples": 22,
   "worldUpdatesPerFrame": 1,
   "viewsPerFrame": 4,
-  "medianCpuMs": 32.60000000000582,
-  "p95CpuMs": 39.89999999999418,
-  "maxCalls": 1358,
-  "maxTriangles": 548752,
+  "medianCpuMs": 18.59999999999127,
+  "p95CpuMs": 28.40000000000873,
+  "maxCalls": 758,
+  "maxTriangles": 542866,
   "offline": {
     "externalRequests": 0,
     "booted": true

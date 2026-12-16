@@ -1,7 +1,7 @@
 {
-  "version": "2.1.0",
-  "commit": "b3e2768c9911d43db8acb0dcbd89db2d829dac5a",
-  "capturedAt": "2026-10-23T05:46:47.763Z",
+  "version": "2.3.0",
+  "commit": "142ffb9ecf9a12459db460fb6038ed8a1f8ad692",
+  "capturedAt": "2026-12-16T06:57:03.731Z",
   "complete": true,
   "captures": [
     {
@@ -16,7 +16,7 @@
     },
     {
       "file": "cabin-left.webp",
-      "title": "左側・完整門板與底板",
+      "title": "左側・車窗與路面",
       "yaw": -90,
       "lookLabel": "左側 90°",
       "viewport": {

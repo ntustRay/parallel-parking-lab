@@ -1,112 +1,26 @@
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs/promises';
-import * as THREE from '../vendor/three.module.min.js';
-import {
-  mergeGeometries,
-  mergeVertices,
-} from '../vendor/BufferGeometryUtils.js';
-import { GLTFExporter } from '../vendor/GLTFExporter.js';
-import { createCabinModel } from '../models/cabin-model.js';
-import { createExteriorModel } from '../models/exterior-model.js';
+import { fileURLToPath } from 'node:url';
+import { CAR, CABIN, CABIN_BOUNDS } from '../vehicle-spec.js';
+import { bodyHalfWidth } from '../physics.js';
 
-// The official browser exporter uses FileReader for its binary buffer.
-globalThis.FileReader ??= class {
-  readAsArrayBuffer(blob) {
-    blob.arrayBuffer().then((result) => {
-      this.result = result;
-      this.onloadend?.();
-    });
-  }
-};
+const root = fileURLToPath(new URL('../', import.meta.url));
+// Pass the simulation's geometry to Blender. No Python copy of the CAR spec.
+const profile = Array.from({ length: 441 }, (_, i) => bodyHalfWidth(2.2 - i / 100));
+const spec = { car: CAR, cabin: CABIN, bounds: CABIN_BOUNDS, profile };
+execFileSync(process.env.BLENDER || 'blender', [
+  '--background', '--factory-startup', '--python-exit-code', '1',
+  '--python', 'models/sedan.py', '--', JSON.stringify(spec), ...process.argv.slice(2),
+], { cwd: root, stdio: 'inherit' });
 
-async function bake(source, filename, preserve) {
-  const output = new THREE.Group();
-  output.name = source.name;
-  output.userData = source.userData;
-  source.updateMatrixWorld(true);
-  const preserved = [];
-  source.traverse((item) => {
-    if (preserve(item)) preserved.push(item);
-  });
-  const batches = new Map();
-  source.traverse((item) => {
-    if (!item.isMesh) return;
-    for (let parent = item; parent; parent = parent.parent)
-      if (preserved.includes(parent)) return;
-    const material = item.material;
-    const key = [
-      material.name,
-      material.color.getHex(),
-      material.roughness,
-      material.metalness,
-      material.side,
-    ].join(':');
-    if (!batches.has(key)) batches.set(key, { material, geometries: [] });
-    let geometry = item.geometry.clone().applyMatrix4(item.matrixWorld);
-    if (geometry.index) geometry = geometry.toNonIndexed();
-    for (const name of Object.keys(geometry.attributes))
-      if (!['position', 'normal', 'uv'].includes(name))
-        geometry.deleteAttribute(name);
-    if (!geometry.attributes.uv)
-      geometry.setAttribute(
-        'uv',
-        new THREE.BufferAttribute(
-          new Float32Array(geometry.attributes.position.count * 2),
-          2,
-        ),
-      );
-    batches.get(key).geometries.push(geometry);
-  });
-  for (const [key, { material, geometries }] of batches) {
-    const geometry = mergeVertices(mergeGeometries(geometries), 0.00001);
-    geometry.normalizeNormals();
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.name = 'finish-' + key;
-    output.add(mesh);
-  }
-  for (const original of preserved) {
-    const node = original.clone(true);
-    original.matrixWorld.decompose(node.position, node.quaternion, node.scale);
-    output.add(node);
-  }
-  const binary = await new GLTFExporter().parseAsync(output, {
-    binary: true,
-    onlyVisible: true,
-  });
-  await fs.writeFile('assets/' + filename + '.glb', Buffer.from(binary));
-  const meshes = [];
-  output.traverse((item) => {
-    if (item.isMesh) meshes.push(item);
-  });
-  return {
-    bytes: binary.byteLength,
-    meshes: meshes.length,
-    staticMaterials: batches.size,
-    triangles: meshes.reduce(
-      (sum, item) =>
-        sum +
-        (item.geometry.index?.count ??
-          item.geometry.attributes.position.count) /
-          3,
-      0,
-    ),
-  };
+async function budget(name) {
+  const bytes = await fs.readFile(new URL('../assets/sedan-' + name + '.glb', import.meta.url));
+  const gltf = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12)));
+  const primitives = gltf.nodes.flatMap(node =>
+    node.mesh == null ? [] : gltf.meshes[node.mesh].primitives);
+  const triangles = primitives.reduce((n, p) => n + gltf.accessors[p.indices].count / 3, 0);
+  return { bytes: bytes.length, meshes: primitives.length, materials: gltf.materials.length, triangles };
 }
-
-await fs.mkdir('assets', { recursive: true });
-const anchors = [
-  'steering-wheel',
-  'instrument-display',
-  'mirror-left',
-  'mirror-right',
-];
-const cabin = await bake(createCabinModel(), 'sedan-cabin', (item) =>
-  anchors.includes(item.name),
-);
-const exterior = await bake(createExteriorModel(), 'sedan-exterior', (item) =>
-  /^(front-wheel-|rear-wheel-|brake-|reverse-|indicator-)/.test(item.name),
-);
-await fs.writeFile(
-  'assets/model-budget.json',
-  JSON.stringify({ cabin, exterior }, null, 2) + '\n',
-);
-console.log('Vehicle GLBs:', { cabin, exterior });
+const models = { cabin: await budget('cabin'), exterior: await budget('exterior') };
+await fs.writeFile(new URL('../assets/model-budget.json', import.meta.url), JSON.stringify(models, null, 2) + '\n');
+console.log(models);
