@@ -6,7 +6,7 @@
 
 **[開始練習](https://ntustray.github.io/parallel-parking-lab/)** · [版本下載與更新紀錄](https://github.com/ntustRay/parallel-parking-lab/releases) · [畫面圖庫](https://ntustray.github.io/parallel-parking-lab/screenshots/)
 
-![第一人稱駕駛畫面](https://ntustray.github.io/parallel-parking-lab/screenshots/02-driver.webp)
+![練習用房車的 Blender Cycles 渲染圖](assets/sedan-studio.webp)
 
 ## 練習項目
 
@@ -108,13 +108,13 @@ GitHub Actions 預設執行 unit tests、靜態／離線建置與 Pages 部署�
 | `vehicle-spec.js`、`physics.js`、`courses.js`、`simulation.js` | 共用尺寸、車輛動態、碰撞、課程進度與評分 |
 | `assets/*.glb`、`model-assets.js` | 可替換的車內／車外模型與載入檢查 |
 | `cockpit.js`、`vehicle-view.js` | 動態儀表、鏡面、方向盤、輪軸與車燈 |
-| `scene.js`、`renderer.js`、`camera-rig.js`、`render-layout.js` | 程序生成場地、單一渲染系統、相機與畫面配置 |
+| `scene.js`、`streetscape.js`、`renderer.js`、`camera-rig.js`、`render-layout.js` | 程序生成場地、單一渲染系統、相機與畫面配置 |
 | `game.js`、`steering.js`、`training.js`、`lessons.js` | 操作、固定步長協調、示範與教學 |
-| `models/`、`cabin-shell.js`、`tools/` | 模型製作來源、GLB 建置、離線打包、截圖與發佈 |
+| `models/`、`tools/` | 模型製作來源、GLB 建置、離線打包、截圖與發佈 |
 
 場景每幀更新一次，再供主畫面與鏡面使用。車內外採 GLB，地面、車位與路線保留程序生成；可以替換造型而不修改操作、碰撞與評分。
 
-模型製作來源可用 `npm run build:models` 重新匯出；直接替換 GLB 時，依 [模型介面](assets/README.md) 保留尺寸與必要節點。詳見 [車模與渲染架構](docs/model-architecture.md)。
+可直接開啟 [Blender 車模](models/sedan.blend)。重新製作模型需安裝 Blender 4.3（本版使用 4.3.2），執行 `npm run build:models -- --save --studio` 產生 GLB、可編輯車模與設定頁主圖。一般遊戲啟動、測試和建置只讀取現成資產，不需要安裝 Blender；直接替換 GLB 時，依 [模型介面](assets/README.md) 保留尺寸與必要節點。詳見 [車模與渲染架構](docs/model-architecture.md)。
 
 場景採公尺尺度的緊湊房車與低速車輛近似模型，適合練習觀察與操作順序；車內視線尚未經實車標定。迴轉課程使用封閉訓練場景。
 

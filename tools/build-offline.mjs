@@ -38,7 +38,10 @@ const bootstrap = [
   'await import(URL.createObjectURL(new Blob([start],{type:"text/javascript"})));',
   '}catch(error){console.error(error);window.parkingBoot?.fail("離線場景無法開啟，請重新下載完整 HTML 後再試。");}',
 ].join('\n');
+const studio = await fs.readFile(path.join(root, 'assets/sedan-studio.webp'));
 let html = await fs.readFile(path.join(root, 'index.html'), 'utf8');
+html = html.replace('src="assets/sedan-studio.webp"',
+  'src="data:image/webp;base64,' + studio.toString('base64') + '"');
 html = html.replace(
   '<link rel="stylesheet" href="style.css">',
   () => '<style>' + css + '</style>',

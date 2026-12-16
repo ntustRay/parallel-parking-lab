@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from '../vendor/three.module.min.js';
 import {CABIN,createCockpit} from '../cockpit.js';
-import {CABIN_BOUNDS,createCabinShell} from '../cabin-shell.js';
+import {CABIN_BOUNDS} from '../vehicle-spec.js';
 import {loadModel} from './load-model.mjs';
 
 const model=await loadModel('sedan-cabin.glb');
@@ -29,7 +29,7 @@ test('the assembled driver cabin closes both door skins and their lower seams',(
 });
 
 test('floor, firewall, roof and rear bulkhead cover the full occupied cabin',()=>{
-  const shell=createCabinShell();shell.updateMatrixWorld(true);
+  const shell=cabin;
   for(const x of [-.69,-.3,0,.3,.69])for(const z of [-.96,-.4,.2,.7,1.10]){
     assert.ok(hits(shell,new THREE.Vector3(x,1.16,z),[x,.25,z]).length,`floor leak: ${x},${z}`);
   }

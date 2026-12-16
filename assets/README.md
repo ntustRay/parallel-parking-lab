@@ -6,6 +6,7 @@
 | --- | --- | --- |
 | sedan-cabin.glb | 第一人稱車艙，動態儀表與鏡面由程式接上 | 35,000 triangles、75 meshes 以內 |
 | sedan-exterior.glb | 其他視角與場景中的車輛 | 保留輪軸及車燈節點 |
+| sedan-studio.webp | 設定頁的 Cycles 渲染圖，靜態站與離線版共用 | 1120 × 960 |
 | model-budget.json | build:models 產生的體積與幾何統計 | 供製作時核對 |
 
 座標為公尺、Y 向上、車頭朝 -Z。車身中心為原點；車長 4.4、車寬 1.78、車高 1.435、軸距 2.64。精確設定以 vehicle-spec.js 為準。
@@ -34,3 +35,16 @@
 | body-paint（material 名稱） | 每台車可獨立更換顏色的車漆 |
 
 輪軸位置由車身尺寸與軸距決定；更改外形時須維持輪胎接地及碰撞輪廓一致。替換模型後執行 npm test 檢查介面，並核對四向車內畫面。
+
+## Blender 製作流程
+
+使用 Blender 4.3.2 與 Node.js 22 以上。在 repo 根目錄執行以下指令。若執行檔不在 PATH，將環境變數 `BLENDER` 指到執行檔。
+
+```sh
+npm run build:models
+npm run build:models -- --save --studio
+```
+
+第一行從 `models/sedan.py` 重建兩個 GLB 和幾何統計。第二行另存可編輯的 [sedan.blend](../models/sedan.blend) 並以 [studio.py](../models/studio.py) 和 Cycles 產生主圖。兩個旗標可分開用。重建會覆寫對應輸出檔，手動編輯前請另存副本。
+
+在 Blender 的 Outliner 分別選取 `sedan-cabin`、`sedan-exterior` 階層檢查車內外。兩組共用原點，查看車艙時隱藏車外階層。模型在 Blender 使用 Z 軸向上，匯出 GLB 採 Y Up 並保留 Custom Properties。儀表和鏡面在遊戲內才接上即時畫面。車燈的發光顏色保存在 GLB，燈光強度由 `vehicle-view.js` 依檔位和輸入決定。

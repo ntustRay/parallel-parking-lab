@@ -50,8 +50,8 @@ export function createCockpit(model) {
 }
 
 function dial(ctx, cx, cy, r, start, end, value, label, color) {
-  ctx.strokeStyle = '#263b4e';
-  ctx.lineWidth = 5;
+  ctx.strokeStyle = '#395165';
+  ctx.lineWidth = 7;
   ctx.beginPath();
   ctx.arc(cx, cy, r, start, end);
   ctx.stroke();
@@ -84,7 +84,11 @@ function dial(ctx, cx, cy, r, start, end, value, label, color) {
   }
   const a = start + (end - start) * Math.max(0, Math.min(1, value));
   ctx.strokeStyle = color;
-  ctx.lineWidth = 6;
+  ctx.lineWidth = 7;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, label === 'km/h' ? start : (start + end) / 2, a, label !== 'km/h' && value < 0.5);
+  ctx.stroke();
+  ctx.lineWidth = 4;
   ctx.lineCap = 'round';
   ctx.beginPath();
   ctx.moveTo(cx, cy);
@@ -120,54 +124,56 @@ export function updateCockpit(
   if (key === data.lastKey) return;
   data.lastKey = key;
   const c = data.instruments.ctx;
-  c.fillStyle = '#08131e';
+  const backdrop = c.createLinearGradient(0, 0, 0, 340);
+  backdrop.addColorStop(0, '#1c3342');
+  backdrop.addColorStop(.65, '#08121b');
+  backdrop.addColorStop(1, '#03080c');
+  c.fillStyle = backdrop;
   c.fillRect(0, 0, 960, 340);
   dial(
     c,
-    190,
-    205,
-    128,
+    257,
+    211,
+    103,
     Math.PI * 0.78,
     Math.PI * 2.22,
     (Math.abs(car.speed) * 3.6) / 40,
     'km/h',
-    '#78bdff',
+    '#76dfcc',
   );
   dial(
     c,
-    770,
-    205,
-    128,
+    703,
+    211,
+    103,
     Math.PI * 0.78,
     Math.PI * 2.22,
     (car.steer + 1) / 2,
     '輪角 °',
-    '#78bdff',
+    '#76dfcc',
   );
-  c.fillStyle = '#9fb7d0';
   c.textAlign = 'center';
-  c.font = '24px sans-serif';
-  c.fillText('PARKING LAB', 480, 62);
   c.fillStyle = '#f1f7ff';
-  c.font = '600 88px sans-serif';
-  c.fillText((Math.abs(car.speed) * 3.6).toFixed(1), 480, 166);
-  c.font = '23px sans-serif';
-  c.fillStyle = '#97b1ca';
-  c.fillText('km/h', 480, 204);
-  c.strokeStyle = car.gear === 'R' ? '#e4b775' : '#7baace';
-  c.lineWidth = 2;
-  c.strokeRect(445, 231, 70, 64);
-  c.fillStyle = car.gear === 'R' ? '#e4b775' : '#d3e9ff';
-  c.font = '43px sans-serif';
-  c.fillText(car.gear, 480, 280);
-  data.instruments.texture.needsUpdate = true;
+  c.font = '600 84px sans-serif';
+  c.fillText((Math.abs(car.speed) * 3.6).toFixed(1), 480, 142);
+  c.font = '24px sans-serif';
+  c.fillStyle = '#adbecd';
+  c.fillText('km/h', 480, 176);
+  c.fillStyle = car.gear === 'R' ? '#ffc478' : '#8fe1d0';
+  c.beginPath();
+  c.roundRect(445, 191, 70, 59, 12);
+  c.fill();
+  c.fillStyle = '#102630';
+  c.font = 'bold 43px sans-serif';
+  c.fillText(car.gear, 480, 237);
   c.font = '28px sans-serif';
-  c.fillStyle = hazards ? '#f0c578' : '#293c49';
-  c.fillText('◀', 407, 275);
-  c.fillText('▶', 552, 275);
+  c.fillStyle = hazards ? '#ffcc77' : '#384b55';
+  c.fillText('◀', 404, 230);
+  c.fillText('▶', 556, 230);
   if (braking) {
-    c.font = '18px sans-serif';
-    c.fillStyle = '#df968c';
-    c.fillText('BRAKE', 480, 324);
+    c.font = 'bold 20px sans-serif';
+    c.fillStyle = '#ff9d91';
+    c.fillText('BRAKE', 480, 64);
   }
+  data.instruments.texture.needsUpdate = true;
 }

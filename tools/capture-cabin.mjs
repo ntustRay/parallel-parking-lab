@@ -13,12 +13,29 @@ try{
   await page.route('http://127.0.0.1:4173/**',async route=>{
     const url=new URL(route.request().url()),file=path.resolve(root,'.'+decodeURIComponent(url.pathname==='/'?'/index.html':url.pathname));
     if(!file.startsWith(root+path.sep))return route.fulfill({status:403,body:'Forbidden'});
-    try{await route.fulfill({body:await fs.readFile(file),contentType:({'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css'})[path.extname(file)]||'application/octet-stream'});}
+    try{await route.fulfill({body:await fs.readFile(file),contentType:({'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.webp':'image/webp'})[path.extname(file)]||'application/octet-stream'});}
     catch(error){if(error.code!=='ENOENT')throw error;await route.fulfill({status:404,body:'Not found'});}
   });
   await page.goto('http://127.0.0.1:4173/');
   await page.locator('#setup[open]').waitFor();
   await page.evaluate(()=>document.fonts.ready);
+  // Exercise the same static build at phone and tablet widths. Keep the
+  // screenshots in the optional CI artifact, out of the downloadable game.
+  const studio = page.locator('.showroom img');
+  await studio.evaluate(img => img.decode());
+  for (const [w,h] of [[360,740],[390,844],[844,390],[1280,720],[width,height]]) {
+    await page.setViewportSize({width:w,height:h});
+    const layout = await page.locator('#setup').evaluate(dialog => {
+      const scroll = dialog.querySelector('.setup-scroll');
+      const button = dialog.querySelector('#start').getBoundingClientRect();
+      return scroll.scrollWidth <= scroll.clientWidth + 1 &&
+        button.bottom <= innerHeight && button.top >= 0 &&
+        button.left >= 0 && button.right <= innerWidth &&
+        document.elementFromPoint(button.x+8, button.y+8)?.closest('button')?.id === 'start';
+    });
+    if (!layout) throw Error('Setup overflow or inaccessible start button at '+w+'x'+h);
+    await page.screenshot({path:path.join(output,'setup-'+w+'.png')});
+  }
   await page.locator('#start').click();
   const captures=[];
   for(const [name,title,yaw] of [['02-driver','第一人稱・儀表與前擋',0],['cabin-left','左側・完整門板與底板',-90],['cabin-right','右側・副駕座與門板',90],['cabin-rear','回頭・後座與後窗',145]]){
@@ -46,6 +63,17 @@ try{
     captures.push({file,title,yaw,lookLabel,viewport:{width,height}});console.log('Cabin snapshot:',file,lookLabel);
     if(yaw)await page.mouse.up();
   }
+  await page.keyboard.press('k');
+  for (const [key, view] of [['4','chase'],['2','orbit'],['3','top'],['1','driver']]) {
+    await page.keyboard.press(key);
+    await page.locator('#view-'+view+'.selected').waitFor({state:'attached'});
+    await page.waitForTimeout(300);
+    await page.screenshot({path:path.join(output,view+'.png')});
+  }
+  await page.setViewportSize({width:390,height:844});
+  await page.locator('#gear-reverse').click();
+  await page.locator('#gear-reverse.selected').waitFor();
+  await page.screenshot({path:path.join(output,'mobile-reverse.png')});
   if(errors.length)throw new Error(errors.join("; "));
   const manifest={version,commit:process.env.GITHUB_SHA||null,capturedAt:new Date().toISOString(),complete:true,captures};
   await fs.writeFile(path.join(output,'manifest.json'),JSON.stringify(manifest,null,2)+'\n');
