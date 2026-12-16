@@ -10,7 +10,8 @@ if (path.dirname(output) !== root)
 const modules = await collectModules(['bootstrap.js']);
 const css = await readStyles(root),
   html = await fs.readFile('index.html', 'utf8'),
-  analytics = await fs.readFile('tools/pages-analytics.js', 'utf8');
+  analytics = (await fs.readFile('tools/mr-consent-0.1.3.js', 'utf8')) + '\n' +
+    (await fs.readFile('tools/pages-analytics.js', 'utf8'));
 const assets = await Promise.all(
   ['sedan-cabin.glb', 'sedan-exterior.glb', 'sedan-studio.webp'].map(async (file) => ({
     file,
@@ -55,7 +56,7 @@ await fs.writeFile(
     )
     .replace(
       '<div id="history">',
-      '<p class="footnote">線上版使用 Google Analytics 統計瀏覽量，不傳送練習操作或成績。</p><div id="history">',
+      '<p class="footnote">線上版在你同意後使用 Google Analytics 統計瀏覽量，不傳送練習操作或成績。</p><div id="history">',
     )
     .replace('src="assets/sedan-studio.webp"', 'src="assets/' + hash + '/sedan-studio.webp"')
     .replace('href="style.css"', 'href="' + hashed('style.css') + '"')
