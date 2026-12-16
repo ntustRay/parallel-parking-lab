@@ -5,6 +5,12 @@ const {chromium}=await import(process.env.PLAYWRIGHT_MODULE?pathToFileURL(proces
 const root=path.resolve('_site'),output=path.join(root,'screenshots');
 const {version}=JSON.parse(await fs.readFile('package.json','utf8'));
 await fs.mkdir(output,{recursive:true});
+// The static build copies the published gallery. Never include its old
+// measurements and screenshots in the artifact for a failed capture.
+for (const file of ['manifest.json','runtime-review.json','index.html',
+                    '02-driver.webp','cabin-left.webp','cabin-right.webp','cabin-rear.webp',
+                    'setup.webp','mobile-reverse.webp','chase.webp'])
+  await fs.rm(path.join(output, file), {force:true});
 const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMIUM_EXECUTABLE}:{})});
 try{
   const width=1440,height=960,errors=[];

@@ -96,13 +96,15 @@ jobs:
             https://raw.githubusercontent.com/google/fonts/e7db6ca603fd4862010383ff17ffd6cc4ffac1c0/ofl/notosanstc/NotoSansTC%5Bwght%5D.ttf \
             --output "$HOME/.local/share/fonts/NotoSansTC.ttf"
           fc-cache -f "$HOME/.local/share/fonts"
-      - name: Capture four cabin views and verify offline runtime
+      - name: Capture the cabin, road and responsive controls
         timeout-minutes: 3
         run: |
           npm run build
           npm run build:offline
           npm run screenshots
-          node tools/review-runtime.mjs
+      - name: Verify course changes, rendering and the offline runtime
+        timeout-minutes: 3
+        run: node tools/review-runtime.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
