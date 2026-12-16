@@ -48,4 +48,4 @@ v2.3.0 的車艙 GLB 有 23 個 mesh、21,428 個三角形，另由遊戲加上�
 
 預設 CI 維持 unit tests 與建置。只有手動 visual_review 或 [visual-check] 提交才啟動瀏覽器，擷取四向畫面並驗證換視角、換課程、場景更新次數與離線 HTML 零外部請求。
 
-過往 v2.1 的瀏覽器驗收與 CPU 提交時間紀錄見 [runtime-review.json](screenshots/runtime-review.json)。
+v2.3.0 的瀏覽器驗收與 CPU 提交時間紀錄見 [runtime-review.json](screenshots/runtime-review.json)。

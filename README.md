@@ -6,7 +6,9 @@
 
 **[開始練習](https://ntustray.github.io/parallel-parking-lab/)** · [版本下載與更新紀錄](https://github.com/ntustRay/parallel-parking-lab/releases) · [畫面圖庫](https://ntustray.github.io/parallel-parking-lab/screenshots/)
 
-![練習用房車的 Blender Cycles 渲染圖](assets/sedan-studio.webp)
+[![第一人稱練習畫面](docs/screenshots/02-driver.webp)](docs/screenshots/02-driver.webp)
+
+[練習設定](docs/screenshots/setup.webp) · [跟車視角](docs/screenshots/chase.webp) · [手機操作](docs/screenshots/mobile-reverse.webp) · [Blender Cycles 車模渲染圖](assets/sedan-studio.webp)
 
 ## 練習項目
 
