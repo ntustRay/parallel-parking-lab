@@ -1,4 +1,5 @@
 document.addEventListener("DOMContentLoaded", () => {
+  if (location.origin !== 'https://ntustray.github.io') return;
   const measurementId = 'G-RGBJR3XSSC';
   window.MRConsent.mountSite("parallel-parking-lab", measurementId, startAnalytics);
 
@@ -8,7 +9,13 @@ document.addEventListener("DOMContentLoaded", () => {
     const dialogs = Array.from(document.querySelectorAll('dialog'));
     const placeNotice = () => {
       const target = dialogs.find(dialog => dialog.matches(':modal')) || document.body;
-      if (notice.parentElement !== target) target.append(notice);
+      if (notice.parentElement === target) return;
+      // Startup can finish while preferences are already open. Moving a modal
+      // out of the DOM drops it from the top layer, so restore it above setup.
+      const preferences = notice.shadowRoot?.querySelector('dialog[open]');
+      preferences?.close();
+      target.append(notice);
+      preferences?.showModal();
     };
     const observer = new MutationObserver(placeNotice);
     for (const dialog of dialogs) observer.observe(dialog, { attributes: true, attributeFilter: ['open'] });
