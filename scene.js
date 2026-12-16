@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three.module.min.js';
 import { step, CAR, ROAD, bodyHalfWidth, collision } from './physics.js';
-import { asphalt, plantTrees, roadBlock, skyline } from './streetscape.js';
+import { asphalt, plantTrees, roadBlock, shopGlass, skyline } from './streetscape.js';
 import { backdropTemplate, createExterior, updateExterior } from './vehicle-view.js';
 export { THREE };
 
@@ -186,7 +186,7 @@ class Batches {
     const key = color + '-' + geometry.id;
     let list = this.items.get(key);
     if (!list) {
-      list = { mat: material(color), geometry, transforms: [] };
+      list = { mat: materials.get(color) ?? material(color), geometry, transforms: [] };
       this.items.set(key, list);
     }
     position.set(x, y, z);
@@ -272,6 +272,10 @@ export function createWorld(assets) {
       'road',
       new THREE.MeshStandardMaterial({ map: asphalt(), roughness: .91 }),
     );
+  if (!materials.has('storefront'))
+    materials.set('storefront', new THREE.MeshStandardMaterial({
+      map: shopGlass(), roughness: .25, metalness: .28,
+    }));
   if (!materials.has('pavement'))
     materials.set(
       'pavement',
@@ -419,7 +423,7 @@ export function buildStreet(state, side) {
         }
       for (const dz of [-2.4, 2.4]) {
         batch.add(
-          '#566c73',
+          'storefront',
           wall - side * bank * 0.13,
           1.47,
           z + dz,
@@ -581,6 +585,10 @@ export function buildStreet(state, side) {
         );
       }
     }
+  // Tree line past the cross street, beyond the marked road.
+  for (const sign of [-1, 1])
+    for (let i = -5; i <= 5; i++)
+      trees.push([i * 3.6, sign * (92 + Math.sin(i * 13))]);
   // People and street furniture give the road an independent metre-scale cue.
   for (const z of [-26, -47, 28]) {
     const x = 6.7 * side;
@@ -592,7 +600,7 @@ export function buildStreet(state, side) {
     batch.add('#34424d', x + 0.11, 0.15, z - 0.035, 0.14, 0.09, 0.25);
   }
   plantTrees(group, batch, cylinderGeometry, trees);
-  skyline(batch);
+  skyline(group, batch);
   batch.flush();
   state.side = side;
 }
@@ -672,7 +680,7 @@ function buildParkingCourt(state, scenario) {
     batch.add('#899593', 0, .56, z, 38, 1.12, .21);
   }
   plantTrees(group, batch, cylinderGeometry, trees);
-  skyline(batch);
+  skyline(group, batch);
   batch.flush();
   state.side = side;
 }
@@ -814,7 +822,7 @@ function buildDrivingCourse(state, scene) {
     trees.push([x, -46], [x, 32]);
   }
   plantTrees(group, batch, cylinderGeometry, trees);
-  skyline(batch);
+  skyline(group, batch);
   batch.flush();
   const sign = new THREE.Mesh(
     new THREE.PlaneGeometry(3.4, 0.85),

@@ -165,7 +165,9 @@ body.startup-failed{min-height:100dvh;display:grid;place-items:center;overflow:a
 /* Reduce visual noise in the windshield. Keep gear, brake and gas separated
    by colour as well as by their existing labels and keyboard shortcuts. */
 .settings-icon {vertical-align:-3px;margin-right:6px}
-header {background:#10222f;border-color:#293e49}
+/* Leave the WebGL layer composited under the header, including in Chromium
+   software rendering where opaque occlusion can clip its opposite edge. */
+header {background:#10222ffa;border-color:#293e49}
 .hud-toggle[aria-pressed=true] {background:var(--accent);color:#122d35}
 .mirror:not(.expanded) {border-color:#1c2832;box-shadow:0 0 0 1px #a3b6bf70,0 5px 14px #03152055}
 .mirror:not(.expanded):hover {border-color:#43676d}

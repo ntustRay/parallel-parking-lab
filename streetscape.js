@@ -53,7 +53,8 @@ export function plantTrees(group, batch, cylinder, sites) {
   const m = new THREE.Matrix4();
   for (const [i, [x, z]] of sites.entries()) {
     const height = 3.6 + Math.sin(i * 7) * .43;
-    batch.add('#665845', x, height / 2, z, .123, height, .123, cylinder);
+    const trunk = height - .95;
+    batch.add('#665845', x, trunk / 2, z, .114, trunk, .114, cylinder);
     for (let k = 0; k < 2; k++) {
       m.makeRotationY(i * .7 + k * Math.PI / 2);
       m.scale(new THREE.Vector3(4.4 + Math.sin(i), 4.1, 1));
@@ -65,21 +66,77 @@ export function plantTrees(group, batch, cylinder, sites) {
   group.add(foliage);
 }
 
-// Buildings are outside every course. Leave the centre of each road readable.
-export function skyline(batch) {
-  const random = randomSource(538);
-  for (let i = 0; i < 62; i++) {
-    const angle = i * Math.PI / 31;
-    const radius = 95 + random() * 27;
-    const x = radius * Math.sin(angle), z = radius * Math.cos(angle);
-    const height = 7 + random() ** 2 * 27;
-    const width = 9 + random() * 10;
-    const finish = ['#778e9d', '#b4b5b2', '#95a5ab', '#98acac'][i % 4];
-    batch.add(finish, x, height / 2 - 1, z, width, height + 2, 11);
-    batch.add('#788993', x, height, z, width * .5, 2, 8);
-    for (let y = 3; y < height - .6; y += 3)
-      batch.add('#607b8d', x, y, z, width + .09, 1.18, 11.08);
+// Distant windows come from a single instanced facade. Keep a low sight line
+// down both directions of the practice road, with taller blocks off axis.
+export function skyline(group, batch) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 512;
+  const c = canvas.getContext('2d'), random = randomSource(538);
+  c.fillStyle = '#c9c8bd';
+  c.fillRect(0, 0, 256, 512);
+  for (let y = 10; y < 490; y += 40) {
+    c.fillStyle = '#a7afaf';
+    c.fillRect(0, y, 256, 30);
+    for (let x = 4; x < 254; x += 25) {
+      const light = 32 + (500 - y) * .052 + random() * 18;
+      c.fillStyle = 'hsl(201 17% ' + light + '%)';
+      c.fillRect(x, y, 21, 29);
+      c.fillStyle = '#303d4840';
+      c.fillRect(x, y, 21, 5);
+      if (random() < .24) {
+        c.fillStyle = '#f0e8d1a8';
+        c.fillRect(x, y, 21, random() * 24);
+      }
+    }
   }
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const towers = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(), new THREE.MeshStandardMaterial({ map }), 52,
+  );
+  const transform = new THREE.Matrix4();
+  for (let i = 0; i < towers.count; i++) {
+    const angle = (i + .32) * Math.PI * 2 / towers.count;
+    const radius = 96 + random() * 31;
+    const x = radius * Math.sin(angle), z = radius * Math.cos(angle);
+    const height = Math.abs(x) < 10 ? 5 : 11 + random() ** 2 * 28;
+    const width = 8 + random() * 7;
+    transform.makeScale(width, height + 1, 10).setPosition(x, (height - 1) / 2, z);
+    towers.setMatrixAt(i, transform);
+    towers.setColorAt(i, new THREE.Color(['#b4c5cf', '#f6eee1', '#dae3ea'][i % 3]));
+    batch.add('#788993', x, height, z, width * .48, 1.8, 7);
+  }
+  group.add(towers);
+}
+
+// Suggest the opposite kerb in the glass without extra reflection passes.
+export function shopGlass() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 128;
+  const c = canvas.getContext('2d');
+  const glass = c.createLinearGradient(0, 0, 0, 128);
+  glass.addColorStop(0, '#304755');
+  glass.addColorStop(.25, '#6a8790');
+  glass.addColorStop(.55, '#465f6b');
+  glass.addColorStop(.77, '#273c46');
+  glass.addColorStop(1, '#53626c');
+  c.fillStyle = glass;
+  c.fillRect(0, 0, 256, 128);
+  for (const x of [12, 68, 142, 198]) {
+    c.fillStyle = '#ffd99c9c';
+    c.fillRect(x, 19, 38, 2);
+    c.fillStyle = '#10283b59';
+    c.fillRect(x, 54, 36, 61);
+    c.fillStyle = '#aecad733';
+    for (let y = 56; y < 112; y += 13) c.fillRect(x, y, 36, 2);
+  }
+  c.fillStyle = '#cedcdc';
+  for (const x of [1, 63, 191, 254]) c.fillRect(x, 0, 2, 128);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
 }
 
 // Add several scales of aggregate. Texture coordinates are in metres, so the

@@ -38,7 +38,7 @@ try{
   }
   await page.locator('#start').click();
   const captures=[];
-  for(const [name,title,yaw] of [['02-driver','第一人稱・儀表與前擋',0],['cabin-left','左側・完整門板與底板',-90],['cabin-right','右側・副駕座與門板',90],['cabin-rear','回頭・後座與後窗',145]]){
+  for(const [name,title,yaw] of [['02-driver','第一人稱・儀表與前擋',0],['cabin-left','左側・車窗與路面',-90],['cabin-right','右側・副駕座與門板',90],['cabin-rear','回頭・後座與後窗',145]]){
     await page.keyboard.press('k');
     await page.waitForFunction(()=>document.querySelector('#look-label').textContent==='正前方');
     if(yaw){
@@ -53,11 +53,18 @@ try{
     }
     await page.waitForTimeout(500);
     const png=await page.screenshot(),file=name+'.webp';
-    const base64=await converter.evaluate(async data=>{
+    const base64=await converter.evaluate(async ({data,checkBottom})=>{
       const image=new Image();image.src='data:image/png;base64,'+data;await image.decode();
       const canvas=document.createElement('canvas');canvas.width=image.width;canvas.height=image.height;canvas.getContext('2d').drawImage(image,0,0);
+      // A clipped WebGL canvas leaves a flat strip under the wheel.
+      if (checkBottom) {
+        const pixels = canvas.getContext('2d').getImageData(460, 926, 520, 1).data;
+        const values = pixels.filter((_, i) => i % 4 === 1);
+        if (Math.max(...values) - Math.min(...values) < 12)
+          throw Error('Missing dashboard at the bottom of the viewport');
+      }
       return canvas.toDataURL('image/webp',.86).split(',')[1];
-    },png.toString('base64'));
+    },{data:png.toString('base64'),checkBottom:yaw===0});
     await fs.writeFile(path.join(output,file),Buffer.from(base64,'base64'));
     const lookLabel=await page.locator('#look-label').textContent();
     captures.push({file,title,yaw,lookLabel,viewport:{width,height}});console.log('Cabin snapshot:',file,lookLabel);
