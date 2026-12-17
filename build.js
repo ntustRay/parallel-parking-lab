@@ -11,7 +11,7 @@ if (path.dirname(output) !== root)
 const modules = await collectModules(['bootstrap.js']);
 const css = await readStyles(root),
   html = await fs.readFile('index.html', 'utf8'),
-  analytics = (await fs.readFile('tools/mr-consent-0.1.3.js', 'utf8')) + '\n' +
+  analytics = (await fs.readFile('tools/mr-consent-0.1.5.js', 'utf8')) + '\n' +
     (await fs.readFile('tools/pages-analytics.js', 'utf8'));
 const assets = await Promise.all(
   [...models, ...photos].map(async (file) => ({
