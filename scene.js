@@ -1,7 +1,15 @@
 import * as THREE from './vendor/three.module.min.js';
 import { step, CAR, ROAD, bodyHalfWidth, collision } from './physics.js';
-import { asphalt, plantTrees, roadBlock, shopGlass, skyline } from './streetscape.js';
-import { backdropTemplate, createExterior, updateExterior } from './vehicle-view.js';
+import { asphalt, roadBlock } from './streetscape.js';
+import { buildScenery } from './scenery.js';
+import { createScenario } from './courses.js';
+import { STATIONS } from './grounds.js';
+import { FLEET } from './fleet.js';
+import {
+  backdropTemplate,
+  createExterior,
+  updateExterior,
+} from './vehicle-view.js';
 export { THREE };
 
 const boxGeometry = new THREE.BoxGeometry(1, 1, 1);
@@ -57,24 +65,6 @@ function box(parent, color, x, y, z, w, h, d) {
   return mesh(boxGeometry, color, x, y, z, w, h, d, parent);
 }
 
-function pavementTexture() {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 256;
-  const c = canvas.getContext('2d');
-  c.fillStyle = '#b7bab4';
-  c.fillRect(0, 0, 256, 256);
-  for (let y = 0; y < 256; y += 32)
-    for (let x = -32; x < 256; x += 64) {
-      const offset = y % 64 ? 32 : 0;
-      c.fillStyle = (x + y) % 3 ? '#c3c6bf' : '#bec2ba';
-      c.fillRect(x + offset + 1, y + 1, 62, 30);
-    }
-  const t = new THREE.CanvasTexture(canvas);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(3, 62);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
 function signTexture(text, background, foreground) {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
@@ -86,7 +76,11 @@ function signTexture(text, background, foreground) {
   c.lineWidth = 3;
   c.strokeRect(10, 10, 492, 108);
   c.font = text === 'P' ? 'bold 96px sans-serif' : '600 52px sans-serif';
-  if (text === 'P') { c.translate(256, 0); c.scale(4, 1); c.translate(-256, 0); }
+  if (text === 'P') {
+    c.translate(256, 0);
+    c.scale(4, 1);
+    c.translate(-256, 0);
+  }
   c.textAlign = 'center';
   c.textBaseline = 'middle';
   c.fillStyle = foreground;
@@ -171,12 +165,6 @@ function disposeObject(object) {
     mat.dispose();
   }
 }
-function clearStreet(state) {
-  for (const item of state.street.children)
-    if (!state.backgroundCars?.includes(item)) disposeObject(item);
-  state.street.clear();
-}
-
 class Batches {
   constructor(parent) {
     this.parent = parent;
@@ -186,7 +174,11 @@ class Batches {
     const key = color + '-' + geometry.id;
     let list = this.items.get(key);
     if (!list) {
-      list = { mat: materials.get(color) ?? material(color), geometry, transforms: [] };
+      list = {
+        mat: materials.get(color) ?? material(color),
+        geometry,
+        transforms: [],
+      };
       this.items.set(key, list);
     }
     position.set(x, y, z);
@@ -209,11 +201,14 @@ class Batches {
 
 export function createWorld(assets) {
   let backdrop;
-  const makeCar = (color, distant = false) => {
-    if (distant) backdrop ??= backdropTemplate(assets.exterior);
-    const vehicle = createExterior(distant ? backdrop : assets.exterior, color);
+  const makeCar = (color, distant = false, spec = FLEET[0]) => {
+    if (distant) backdrop ??= backdropTemplate(assets.exteriors.get(spec.id));
+    const vehicle = createExterior(
+      distant ? backdrop : assets.exteriors.get(spec.id),
+      color,
+    );
     const shadow = new THREE.Mesh(
-      new THREE.PlaneGeometry(CAR.width * 1.35, CAR.length * 1.08),
+      new THREE.PlaneGeometry(spec.width * 1.35, spec.length * 1.08),
       contactShadow(),
     );
     shadow.rotation.x = -Math.PI / 2;
@@ -259,360 +254,119 @@ export function createWorld(assets) {
   );
   sky.material.fog = false;
   world.add(sky);
-  const street = new THREE.Group();
-  world.add(street);
-  const player = makeCar('#176371');
+  const campus = new THREE.Group();
+  world.add(campus);
+  const environments = new Map();
+  for (const venue of ['exam', 'city', 'country']) {
+    const group = new THREE.Group();
+    group.name = venue;
+    buildScenery(
+      venue,
+      assets.grounds,
+      group,
+      new Batches(group),
+      cylinderGeometry,
+      sphereGeometry,
+      signTexture,
+    );
+    campus.add(group);
+    environments.set(venue, group);
+  }
+  const players = new Map(
+    FLEET.map((spec) => [spec.id, makeCar(spec.paint, false, spec)]),
+  );
+  const player = players.get('sedan');
   world.add(player);
-  const bay = new THREE.Group();
-  world.add(bay);
   const guides = new THREE.Group();
   world.add(guides);
   if (!materials.has('road'))
     materials.set(
       'road',
-      new THREE.MeshStandardMaterial({ map: asphalt(), roughness: .91 }),
-    );
-  if (!materials.has('storefront'))
-    materials.set('storefront', new THREE.MeshStandardMaterial({
-      map: shopGlass(), roughness: .25, metalness: .28,
-    }));
-  if (!materials.has('pavement'))
-    materials.set(
-      'pavement',
-      new THREE.MeshStandardMaterial({ map: pavementTexture(), roughness: 1 }),
+      new THREE.MeshStandardMaterial({ map: asphalt(), roughness: 0.91 }),
     );
   return {
     world,
     sun,
-    street,
+    campus,
     player,
-    bay,
+    players,
     guides,
+    environments,
     makeCar,
-    obstacles: [],
-    side: null,
+    courts: new Map(),
     scenario: null,
     roadMaterial: materials.get('road'),
-    pavementMaterial: materials.get('pavement'),
   };
 }
 
-export function buildStreet(state, side) {
-  clearStreet(state);
+function buildStreet(state, side) {
   const group = state.street,
     batch = new Batches(group);
-  const ground = mesh(
-    boxGeometry,
-    '#9eaf8c',
-    0,
-    -0.18,
-    0,
-    180,
-    0.2,
-    250,
-    group,
-  );
-  ground.receiveShadow = true;
+  const width = ROAD.curb - ROAD.oppositeCurb;
+  const center = ((ROAD.curb + ROAD.oppositeCurb) / 2) * side;
   const road = mesh(
-    roadBlock(ROAD.curb - ROAD.oppositeCurb, 180),
+    roadBlock(width, 48),
     state.roadMaterial,
-    ((ROAD.curb + ROAD.oppositeCurb) / 2) * side,
+    center,
     -0.035,
     0,
-    ROAD.curb - ROAD.oppositeCurb,
+    width,
     0.07,
-    180,
+    48,
     group,
   );
   road.name = 'road-surface';
   for (const sign of [-1, 1]) {
-    const edge = sign > 0 ? ROAD.curb : ROAD.oppositeCurb,
-      sx = (edge + sign * (0.1 + ROAD.sidewalkWidth / 2)) * side;
-    const walk = mesh(
-      boxGeometry,
-      state.pavementMaterial,
-      sx,
-      ROAD.curbHeight / 2,
+    const edge = sign > 0 ? ROAD.curb : ROAD.oppositeCurb;
+    for (let i = 0; i < 32; i++)
+      batch.add(
+        i % 2 ? '#dee1de' : '#9da7aa',
+        (edge + 0.1 * sign) * side,
+        0.075,
+        -23.25 + 1.5 * i,
+        0.2,
+        0.15,
+        1.49,
+      );
+    batch.add(
+      '#c7c8bb',
+      (edge + sign * 1.12) * side,
+      0.048,
       0,
-      ROAD.sidewalkWidth,
-      ROAD.curbHeight,
-      180,
-      group,
+      1.84,
+      0.096,
+      48,
     );
-    walk.name = sign > 0 ? 'parking-sidewalk' : 'opposite-sidewalk';
-  }
-  for (let z = -85; z < 90; z += 1.5) {
+    batch.add('#ebebde', center, 0.014, sign * 24, width, 0.02, 0.14);
     batch.add(
-      z % 3 ? '#dfded5' : '#d2d3ca',
-      (ROAD.curb + 0.1) * side,
-      ROAD.curbHeight / 2,
-      z,
-      0.2,
-      ROAD.curbHeight,
-      1.48,
+      '#ddbf62',
+      (ROAD.divider + sign * 0.08) * side,
+      0.012,
+      0,
+      0.09,
+      0.014,
+      48,
     );
-    batch.add(
-      '#bdc6c4',
-      (ROAD.oppositeCurb - 0.1) * side,
-      ROAD.curbHeight / 2,
-      z,
-      0.2,
-      ROAD.curbHeight,
-      1.48,
-    );
-  }
-  for (const x of [ROAD.divider - 0.08, ROAD.divider + 0.08])
-    batch.add('#ddbf62', x * side, 0.012, 0, 0.09, 0.014, 180);
-  for (let z = -84; z < 90; z += 6)
-    for (const x of [
-      ROAD.curb - ROAD.parkingWidth,
-      ROAD.oppositeCurb + ROAD.parkingWidth,
-    ])
-      batch.add('#ebe8d9', x * side, 0.012, z, 0.1, 0.014, 3);
-  for (let i = 0; i < 14; i++)
-    for (const bank of [-1, 1]) {
-      const z = -68 + i * 10,
-        ht = 8 + ((i * 7) % 9) * 1.3;
-      const right = bank === 1,
-        wall = (right ? 8.8 : -10.3) * side,
-        x = (right ? 12.9 : -14.3) * side;
-      const facade = ['#d5d0c3', '#bdc8c6', '#d5d8d2', '#b9c3c8', '#c8c3b8'][
-        (i + (right ? 1 : 0)) % 5
-      ];
-      batch.add(facade, x, ht / 2, z, 8, ht, 9.7);
-      batch.add('#b5b8b1', x, ht + 0.1, z, 8.3, 0.22, 9.9);
+    for (let z = -21; z <= 21; z += 6)
       batch.add(
-        '#e1dfd5',
-        wall - side * bank * 0.035,
-        3.1,
+        '#ebe8d9',
+        (edge - sign * ROAD.parkingWidth) * side,
+        0.012,
         z,
-        0.18,
-        0.22,
-        9.75,
-      );
-      batch.add('#adb5b6', wall - side * bank * 0.08, 0.25, z, 0.13, 0.5, 9.8);
-      for (let y = 4.1; y < ht - 0.7; y += 2.2)
-        for (let dz = -3.1; dz <= 3.2; dz += 2.05) {
-          batch.add(
-            '#e5e3d9',
-            wall - side * bank * 0.04,
-            y,
-            z + dz,
-            0.15,
-            1.5,
-            1.18,
-          );
-          batch.add(
-            (i + dz + y) % 3 > 1 ? '#526a76' : '#7495a2',
-            wall - side * bank * 0.125,
-            y,
-            z + dz,
-            0.035,
-            1.31,
-            0.99,
-          );
-          batch.add(
-            '#a8b2b4',
-            wall - side * bank * 0.15,
-            y - 0.73,
-            z + dz,
-            0.3,
-            0.09,
-            1.3,
-          );
-        }
-      for (const dz of [-2.4, 2.4]) {
-        batch.add(
-          'storefront',
-          wall - side * bank * 0.13,
-          1.47,
-          z + dz,
-          0.04,
-          2.45,
-          3.7,
-        );
-        batch.add(
-          '#d7d9d0',
-          wall - side * bank * 0.17,
-          1.47,
-          z + dz,
-          0.06,
-          2.5,
-          0.07,
-        );
-      }
-      const outward = side * bank;
-      for (let y = 3.1; y < ht - 2; y += 4.4) {
-        const balconyZ = z + (i % 2 ? 2.1 : -2.1);
-        batch.add('#b5b8b1', wall - outward * .44, y, balconyZ, .93, .13, 4.24);
-        batch.add('#45535a', wall - outward * .89, y + .86, balconyZ, .055, .059, 4.19);
-        for (let j = -5; j <= 5; j++)
-          batch.add('#45535a', wall - outward * .87, y + .43, balconyZ + j * .4, .044, .86, .044);
-      }
-      if (i % 3 === 0) {
-        const shop = (Math.floor(i / 3) + Number(right)) % 3;
-        const face = new THREE.Mesh(
-          new THREE.PlaneGeometry(6.8, .54),
-          signTexture(['晨光咖啡', '公園書店', '日和花房'][shop],
-                      ['#284d47', '#35465a', '#7e523b'][shop], '#f7efda'),
-        );
-        face.position.set(wall - outward * .22, 2.88, z);
-        face.rotation.y = -outward * Math.PI / 2;
-        group.add(face);
-        const canopy = box(
-          group,
-          '#597b6f',
-          wall - side * bank * 0.72,
-          2.6,
-          z,
-          1.3,
-          0.12,
-          7.4,
-        );
-        canopy.rotation.z = bank * side * 0.08;
-      }
-    }
-  const trees = [];
-  for (let i = 0; i < 12; i++)
-    for (const bank of [-1, 1]) {
-      const x = (bank === 1 ? 6.65 : -8.31) * side,
-        z = -50 + i * 10;
-      trees.push([x, z]);
-      batch.add('#7e8b70', x, 0.24, z, 1.55, 0.35, 1.55);
-      batch.add('#acb5a2', x, 0.1, z, 1.8, 0.13, 1.8);
-      if (i % 2 === 0) {
-        const polex = (bank === 1 ? 7.9 : -9.4) * side;
-        batch.add(
-          '#5d696b',
-          polex,
-          2.65,
-          z + 4,
-          0.075,
-          5.3,
-          0.075,
-          cylinderGeometry,
-        );
-        batch.add(
-          '#697678',
-          polex - bank * side * 0.55,
-          5.25,
-          z + 4,
-          1.1,
-          0.08,
-          0.12,
-        );
-        batch.add(
-          '#e8e3d2',
-          polex - bank * side * 1.04,
-          5.18,
-          z + 4,
-          0.5,
-          0.08,
-          0.24,
-        );
-      }
-    }
-  for (const z of [-22, 20]) {
-    batch.add(
-      '#596b6c',
-      5.68 * side,
-      1.8,
-      z,
-      0.035,
-      3.6,
-      0.035,
-      cylinderGeometry,
-    );
-    const pole = box(
-      group,
-      signTexture('P', '#18609d', '#ffffff'),
-      5.68 * side,
-      3,
-      z,
-      0.55,
-      0.55,
-      0.03,
-    );
-    pole.castShadow = false;
-  }
-  for (const z of [-10, 13]) {
-    batch.add('#758774', 6.5 * side, 0.28, z, 0.8, 0.5, 1.7);
-    for (let j = 0; j < 4; j++)
-      batch.add(
-        '#668857',
-        6.5 * side,
-        0.65,
-        z - 0.6 + j * 0.4,
-        0.48,
-        0.5,
-        0.48,
-        sphereGeometry,
+        0.1,
+        0.014,
+        3,
       );
   }
-  // Background cars stay beyond the drivable +/-24 m practice boundary.
-  state.backgroundCars ??= [];
-  for (const [i, z] of [-30, -43, -57, 32, 45].entries())
-    for (const bank of [-1, 1]) {
-      const index = i * 2 + (bank > 0 ? 1 : 0),
-        parked = (state.backgroundCars[index] ??= state.makeCar(
-          ['#d8d7d1', '#48667a', '#9b493c', '#c2b8a6'][i % 4], true,
-        ));
-      const x =
-        (bank > 0
-          ? ROAD.curb - ROAD.parkingWidth / 2
-          : ROAD.oppositeCurb + ROAD.parkingWidth / 2) * side;
-      parked.position.set(x, 0, z);
-      parked.rotation.y = bank < 0 ? Math.PI : 0;
-      group.add(parked);
-      for (const edge of [-1, 1]) {
-        batch.add(
-          '#e5e5d9',
-          x + (edge * ROAD.parkingWidth) / 2,
-          0.016,
-          z,
-          0.09,
-          0.018,
-          6.5,
-        );
-        batch.add(
-          '#e5e5d9',
-          x,
-          0.016,
-          z + edge * 3.25,
-          ROAD.parkingWidth,
-          0.018,
-          0.09,
-        );
-      }
-    }
-  // Tree line past the cross street, beyond the marked road.
-  for (const sign of [-1, 1])
-    for (let i = -5; i <= 5; i++)
-      trees.push([i * 3.6, sign * (92 + Math.sin(i * 13))]);
-  // People and street furniture give the road an independent metre-scale cue.
-  for (const z of [-26, -47, 28]) {
-    const x = 6.7 * side;
-    batch.add('#4f6579', x, 1.18, z, 0.36, 0.49, 0.21);
-    batch.add('#34424d', x - 0.1, 0.55, z, 0.12, 0.8, 0.13);
-    batch.add('#34424d', x + 0.1, 0.55, z, 0.12, 0.8, 0.13);
-    batch.add('#b99778', x, 1.59, z, 0.115, 0.14, 0.115, sphereGeometry);
-    batch.add('#34424d', x - 0.11, 0.15, z - 0.035, 0.14, 0.09, 0.25);
-    batch.add('#34424d', x + 0.11, 0.15, z - 0.035, 0.14, 0.09, 0.25);
-  }
-  plantTrees(group, batch, cylinderGeometry, trees);
-  skyline(group, batch);
   batch.flush();
-  state.side = side;
 }
 
 function buildParkingCourt(state, scenario) {
-  clearStreet(state);
   const group = state.street,
     batch = new Batches(group),
     side = scenario.side;
   const edge = scenario.bounds.maxX,
     min = scenario.bounds.minX;
-  box(group, '#819d85', 0, -0.18, 0, 140, 0.2, 140);
   mesh(
     roadBlock(edge - min, 32),
     state.roadMaterial,
@@ -664,33 +418,13 @@ function buildParkingCourt(state, scenario) {
         sphereGeometry,
       );
   }
-  batch.add('#bbc6bd', (edge + 3) * side, 2.7, 0, 1, 5.4, 27);
-  batch.add('#58797c', (edge + 2.45) * side, 3.7, 0, 0.1, 1.2, 5);
-  const sign = new THREE.Mesh(
-    new THREE.PlaneGeometry(4.6, 1),
-    signTexture('PARKING LAB', '#345d63', '#f1ead3'),
-  );
-  sign.position.set((edge + 2.38) * side, 3.7, 0);
-  sign.rotation.y = (-side * Math.PI) / 2;
-  group.add(sign);
-  const trees = [];
-  for (let z = -15; z <= 15; z += 6) trees.push([(min - 2.3) * side, z]);
-  for (const z of [-19, 19]) {
-    for (let x = min; x <= edge; x += 5) trees.push([x * side, z]);
-    batch.add('#899593', 0, .56, z, 38, 1.12, .21);
-  }
-  plantTrees(group, batch, cylinderGeometry, trees);
-  skyline(group, batch);
   batch.flush();
-  state.side = side;
 }
 
 function buildDrivingCourse(state, scene) {
-  clearStreet(state);
   const group = state.street,
     batch = new Batches(group),
     area = scene.drivingArea;
-  box(group, '#8da384', 0, -0.18, -8, 150, 0.2, 150);
   const shape = new THREE.Shape();
   area.forEach((p, i) => (i ? shape.lineTo(p.x, p.z) : shape.moveTo(p.x, p.z)));
   shape.closePath();
@@ -809,150 +543,157 @@ function buildDrivingCourse(state, scene) {
         );
       }
   }
-  // A small training ground with low planting keeps sight lines open.
-  const minX = Math.min(...area.map((p) => p.x)),
-    maxX = Math.max(...area.map((p) => p.x));
-  const trees = [];
-  for (const x of [minX - 3, maxX + 3])
-    for (const z of [-10, 2, 14, 26]) {
-      trees.push([x, -z]);
-      batch.add('#bbc3b4', x, 0.18, -z, 2, 0.36, 2);
-    }
-  for (let x = minX - 7; x < maxX + 8; x += 5) {
-    trees.push([x, -46], [x, 32]);
-  }
-  plantTrees(group, batch, cylinderGeometry, trees);
-  skyline(group, batch);
   batch.flush();
-  const sign = new THREE.Mesh(
-    new THREE.PlaneGeometry(3.4, 0.85),
-    signTexture(scene.roadLabel, '#345d63', '#f1ead3'),
-  );
-  sign.position.set(minX - 2, 1.8, 3);
-  group.add(sign);
-  box(group, '#687a72', minX - 2, 0.85, 3, 0.09, 1.7, 0.09);
-  state.side = scene.side;
+}
+
+// The simulation and all cameras use station-local metres. Move the campus
+// under them, leaving the other four roads and three venue groups resident.
+function buildCourt(state, scenario, active) {
+  const street = new THREE.Group();
+  const local = { street, roadMaterial: state.roadMaterial };
+  if (scenario.drivingArea) buildDrivingCourse(local, scenario);
+  else if (scenario.kind === 'garage') buildParkingCourt(local, scenario);
+  else buildStreet(local, scenario.side);
+  scenario.obstacles.forEach((p, i) => {
+    const v = state.makeCar(i ? '#ac633d' : '#d5dbde', !active);
+    v.position.set(p.x, 0, -p.z);
+    v.rotation.y = -p.angle;
+    street.add(v);
+  });
+  for (const bay of scenario.parkingBays) {
+    const group = new THREE.Group(),
+      L = bay.length,
+      w = bay.width / 2,
+      lineMat = unlit('#eaeade');
+    group.position.set(bay.x, 0, -bay.z);
+    group.rotation.y = -bay.angle;
+    street.add(group);
+    for (const x of [-w, w]) box(group, lineMat, x, 0.016, 0, 0.09, 0.018, L);
+    for (const z of [-L / 2, L / 2])
+      box(group, lineMat, 0, 0.017, z, bay.width, 0.02, 0.09);
+    if (scenario.kind === 'garage') {
+      box(
+        group,
+        lineMat,
+        0,
+        0.026,
+        -L / 2 + 0.65,
+        Math.max(0.8, bay.width - 0.4),
+        0.025,
+        0.12,
+      );
+    }
+    const highlighted = bay.active && (active || Boolean(scenario.drivingArea));
+    if (highlighted) {
+      const fill = new THREE.Mesh(
+        new THREE.PlaneGeometry(bay.width - 0.12, L - 0.12),
+        unlit('#68a092', 0.16),
+      );
+      fill.rotation.x = -Math.PI / 2;
+      fill.position.y = 0.012;
+      group.add(fill);
+      const accent = unlit('#9fd4bc');
+      for (const x of [-w, w])
+        for (const z of [-L / 2, L / 2]) {
+          box(
+            group,
+            accent,
+            x,
+            0.03,
+            z - Math.sign(z) * 0.25,
+            0.12,
+            0.018,
+            0.5,
+          );
+          box(group, accent, x - Math.sign(x) * 0.2, 0.03, z, 0.4, 0.018, 0.12);
+        }
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 128;
+    const c = canvas.getContext('2d');
+    c.font = '600 82px sans-serif';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillStyle = highlighted ? '#b4dfcc' : '#e5e5d9';
+    c.fillText(bay.number, 128, 67);
+    const label = new THREE.Mesh(
+      new THREE.PlaneGeometry(bay.number.length > 2 ? 1.5 : 0.65, 0.325),
+      new THREE.MeshBasicMaterial({
+        map: new THREE.CanvasTexture(canvas),
+        transparent: true,
+        depthWrite: false,
+        toneMapped: false,
+      }),
+    );
+    label.rotation.x = -Math.PI / 2;
+    label.position.set(0, 0.025, L / 2 - 0.37);
+    group.add(label);
+  }
+  return street;
+}
+
+function placeCourts(state, scenario) {
+  for (const station of STATIONS) {
+    const active = scenario.kind === station.kind;
+    const existing = state.courts.get(station.kind);
+    const layout = active
+      ? scenario
+      : (existing?.layout ?? createScenario('normal', 1, station.kind));
+    if (active) state.campus.position.x = -station.x;
+    const key = [
+      layout.side,
+      layout.width,
+      layout.length,
+      layout.target.width,
+      active && !layout.drivingArea,
+    ].join(':');
+    if (existing?.key === key) continue;
+    if (existing) {
+      state.campus.remove(existing.group);
+      disposeObject(existing.group);
+    }
+    const group = buildCourt(state, layout, active);
+    group.position.x = station.x;
+    group.name = station.kind;
+    state.campus.add(group);
+    state.courts.set(station.kind, { group, key, layout });
+  }
 }
 
 export function updateWorld(
   state,
   car,
   scenario,
-  { guides = true, exam = false, braking = false, hazards = false } = {},
+  {
+    guides = true,
+    exam = false,
+    braking = false,
+    hazards = false,
+    venue = 'exam',
+  } = {},
 ) {
-  if (
-    state.side !== scenario.side ||
-    state.kind !== scenario.kind ||
-    state.courtLength !== scenario.length ||
-    state.roadWidth !== scenario.width
-  ) {
-    if (scenario.drivingArea) buildDrivingCourse(state, scenario);
-    else if (scenario.kind === 'garage') buildParkingCourt(state, scenario);
-    else buildStreet(state, scenario.side);
-    state.kind = scenario.kind;
-    state.courtLength = scenario.length;
-    state.roadWidth = scenario.width;
+  if (state.venue !== venue) {
+    for (const [id, group] of state.environments) group.visible = id === venue;
+    state.world.fog.color.set(
+      { exam: '#d4e0e3', city: '#ccd4df', country: '#f2e4cd' }[venue],
+    );
+    state.sun.color.set(venue === 'country' ? '#ffdfb0' : '#fff1de');
+    state.venue = venue;
+    state.renderer.shadowMap.needsUpdate = true;
   }
   if (state.scenario !== scenario) {
-    for (const v of state.obstacles) {
-      state.world.remove(v);
-      disposeObject(v);
-    }
-    state.obstacles = scenario.obstacles.map((p, i) => {
-      const v = state.makeCar(i ? '#ac633d' : '#d5dbde');
-      v.position.set(p.x, 0, -p.z);
-      v.rotation.y = -p.angle;
-      state.world.add(v);
-      return v;
-    });
-    disposeObject(state.bay);
-    state.bay.clear();
-    state.bay.position.set(0, 0, 0);
-    state.bay.rotation.y = 0;
-    for (const bay of scenario.parkingBays) {
-      const group = new THREE.Group(),
-        L = bay.length,
-        w = bay.width / 2,
-        lineMat = unlit('#eaeade');
-      group.position.set(bay.x, 0, -bay.z);
-      group.rotation.y = -bay.angle;
-      state.bay.add(group);
-      for (const x of [-w, w]) box(group, lineMat, x, 0.016, 0, 0.09, 0.018, L);
-      for (const z of [-L / 2, L / 2])
-        box(group, lineMat, 0, 0.017, z, bay.width, 0.02, 0.09);
-      if (scenario.kind === 'garage') {
-        box(
-          group,
-          lineMat,
-          0,
-          0.026,
-          -L / 2 + 0.65,
-          Math.max(0.8, bay.width - 0.4),
-          0.025,
-          0.12,
-        );
-      }
-      if (bay.active) {
-        const fill = new THREE.Mesh(
-          new THREE.PlaneGeometry(bay.width - 0.12, L - 0.12),
-          unlit('#68a092', 0.16),
-        );
-        fill.rotation.x = -Math.PI / 2;
-        fill.position.y = 0.012;
-        group.add(fill);
-        const accent = unlit('#9fd4bc');
-        for (const x of [-w, w])
-          for (const z of [-L / 2, L / 2]) {
-            box(
-              group,
-              accent,
-              x,
-              0.03,
-              z - Math.sign(z) * 0.25,
-              0.12,
-              0.018,
-              0.5,
-            );
-            box(
-              group,
-              accent,
-              x - Math.sign(x) * 0.2,
-              0.03,
-              z,
-              0.4,
-              0.018,
-              0.12,
-            );
-          }
-      }
-      const canvas = document.createElement('canvas');
-      canvas.width = 256;
-      canvas.height = 128;
-      const c = canvas.getContext('2d');
-      c.font = '600 82px sans-serif';
-      c.textAlign = 'center';
-      c.textBaseline = 'middle';
-      c.fillStyle = bay.active ? '#b4dfcc' : '#e5e5d9';
-      c.fillText(bay.number, 128, 67);
-      const label = new THREE.Mesh(
-        new THREE.PlaneGeometry(bay.number.length > 2 ? 1.5 : 0.65, 0.325),
-        new THREE.MeshBasicMaterial({
-          map: new THREE.CanvasTexture(canvas),
-          transparent: true,
-          depthWrite: false,
-          toneMapped: false,
-        }),
-      );
-      label.rotation.x = -Math.PI / 2;
-      label.position.set(0, 0.025, L / 2 - 0.37);
-      group.add(label);
-    }
+    placeCourts(state, scenario);
+    state.world.remove(state.player);
+    state.player = state.players.get(car.spec?.id ?? 'sedan');
+    state.world.add(state.player);
     state.scenario = scenario;
     state.guideKey = '';
     state.shadowKey = '';
+    state.renderer.shadowMap.needsUpdate = true;
   }
   updateExterior(state.player, car, { braking, hazards });
-  state.bay.visible = true;
+  const spec = car.spec ?? CAR;
   const key = [car.x, car.z, car.angle, car.steer]
     .map((n) => n.toFixed(3))
     .join(':');
@@ -970,13 +711,13 @@ export function updateWorld(
       const a = pose.angle;
       return [
         pose.x +
-          sign * bodyHalfWidth(-CAR.length / 2) * Math.cos(a) -
-          (CAR.length / 2) * Math.sin(a),
+          sign * bodyHalfWidth(-spec.length / 2, spec) * Math.cos(a) -
+          (spec.length / 2) * Math.sin(a),
         0.035,
         -(
           pose.z -
-          sign * bodyHalfWidth(-CAR.length / 2) * Math.sin(a) -
-          (CAR.length / 2) * Math.cos(a)
+          sign * bodyHalfWidth(-spec.length / 2, spec) * Math.sin(a) -
+          (spec.length / 2) * Math.cos(a)
         ),
       ];
     };

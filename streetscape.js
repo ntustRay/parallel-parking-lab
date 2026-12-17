@@ -9,7 +9,9 @@ function randomSource(seed) {
   };
 }
 
+let leaves;
 function canopy() {
+  if (leaves) return leaves;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 512;
   const c = canvas.getContext('2d');
@@ -43,7 +45,7 @@ function canopy() {
   }
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  return new THREE.MeshStandardMaterial({
+  return leaves = new THREE.MeshStandardMaterial({
     map: texture, alphaTest: .44, side: THREE.DoubleSide, roughness: .94,
   });
 }
@@ -110,35 +112,6 @@ export function skyline(group, batch) {
   group.add(towers);
 }
 
-// Suggest the opposite kerb in the glass without extra reflection passes.
-export function shopGlass() {
-  const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 128;
-  const c = canvas.getContext('2d');
-  const glass = c.createLinearGradient(0, 0, 0, 128);
-  glass.addColorStop(0, '#304755');
-  glass.addColorStop(.25, '#6a8790');
-  glass.addColorStop(.55, '#465f6b');
-  glass.addColorStop(.77, '#273c46');
-  glass.addColorStop(1, '#53626c');
-  c.fillStyle = glass;
-  c.fillRect(0, 0, 256, 128);
-  for (const x of [12, 68, 142, 198]) {
-    c.fillStyle = '#ffd99c9c';
-    c.fillRect(x, 19, 38, 2);
-    c.fillStyle = '#10283b59';
-    c.fillRect(x, 54, 36, 61);
-    c.fillStyle = '#aecad733';
-    for (let y = 56; y < 112; y += 13) c.fillRect(x, y, 36, 2);
-  }
-  c.fillStyle = '#cedcdc';
-  for (const x of [1, 63, 191, 254]) c.fillRect(x, 0, 2, 128);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
-}
-
 // Add several scales of aggregate. Texture coordinates are in metres, so the
 // S bends and the 180 m street get the same size grain.
 export function asphalt() {
@@ -175,4 +148,36 @@ export function roadBlock(width, length) {
   for (let i = 0; i < uv.count; i++)
     uv.setXY(i, uv.getX(i) * width, uv.getY(i) * length);
   return geometry;
+}
+
+// A tiled, seeded mix of aggregate or cut grass. Keep the shading on the
+// ground itself so top, oblique and mirror views see the same surface.
+export function groundCover(group, venue) {
+  const city = venue === 'city';
+  const random = randomSource(199);
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+  const image = ctx.createImageData(512,512);
+  const base = city ? [149,152,150] : venue==='exam' ? [103,132,85] : [112,142,63];
+  for (let i=0; i<512*512; i++) {
+    const x=i%512,y=Math.floor(i/512);
+    const tint = (random()-.5)*(city?16:48) + (city ?
+      (x%64===0||y%64===0?-33:0) :
+      6*Math.cos(y*Math.PI/64)+3*Math.sin(x*Math.PI/128)+4*Math.cos((x+y)*Math.PI/32));
+    for(let j=0;j<3;j++) image.data[i*4+j]=base[j]+tint;
+    image.data[i*4+3]=255;
+  }
+  ctx.putImageData(image,0,0);
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS=map.wrapT=THREE.RepeatWrapping;
+  map.repeat.set(48,48);
+  map.anisotropy=4;
+  const plane = new THREE.Mesh(new THREE.PlaneGeometry(330,330),
+    new THREE.MeshStandardMaterial({map,roughness:.98}));
+  plane.rotation.x=-Math.PI/2;
+  plane.position.y=-.008;
+  plane.receiveShadow=true;
+  group.add(plane);
 }

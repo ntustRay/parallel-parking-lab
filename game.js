@@ -5,6 +5,9 @@ import {
   isDrivingCourse,
   COURSE_NAMES,
 } from './courses.js';
+import { bestScores, unlocked, vehicleFor } from './progress.js';
+import { garage, stationList, venueButtons } from './garage.js';
+import { VENUES, venueOrDefault } from './grounds.js';
 import { GameAudio } from './audio.js';
 import { CoachVoice } from './coach-voice.js';
 import { bindShortcuts, editingTarget } from './shortcuts.js';
@@ -21,7 +24,15 @@ const coachVoice = new CoachVoice();
 const $ = (id) => document.getElementById(id);
 const renderSystem = await createRenderSystem($('world'));
 Object.defineProperty(window, 'parkingDiagnostics', {
-  get: () => ({ ...renderSystem.metrics }),
+  get: () => ({
+    ...renderSystem.metrics,
+    venue,
+    course: scene.kind,
+    vehicle: vehicle.id,
+    stations: render.system.courts.size,
+    x: car.x,
+    z: car.z,
+  }),
 });
 const render = renderSystem.main,
   rearRender = renderSystem.createPane($('rear-view')),
@@ -56,6 +67,13 @@ let lastPicture = '',
   rearCameraOpen = false,
   lessonPlan = parkingPlan(scene);
 let savedSettings = null;
+function readStored(key) {
+  try {
+    return JSON.parse(localStorage.getItem(key));
+  } catch {
+    return null;
+  }
+}
 try {
   history = JSON.parse(localStorage.getItem('parking-lab-history') || '[]');
   if (!Array.isArray(history)) history = [];
@@ -64,7 +82,7 @@ try {
       h &&
       typeof h.passed === 'boolean' &&
       Number.isFinite(h.score) &&
-      COURSE_NAMES[h.exercise],
+      Object.hasOwn(COURSE_NAMES, h.exercise),
   );
   const saved = JSON.parse(
     localStorage.getItem('parking-lab-settings') || 'null',
@@ -72,11 +90,37 @@ try {
   if (saved) {
     savedSettings = saved;
     for (const id of ['exercise', 'difficulty', 'side', 'mode', 'fov'])
-      if (saved[id]) $(id).value = saved[id];
+      if ([...$(id).options].some((o) => o.value === saved[id]))
+        $(id).value = saved[id];
     for (const id of ['guides', 'slow', 'mirror-curb'])
       if (typeof saved[id] === 'boolean') $(id).checked = saved[id];
   }
 } catch {}
+let best = bestScores(readStored('parking-lab-best'), history);
+let vehicle = vehicleFor(savedSettings?.vehicle, best);
+let venue = venueOrDefault(savedSettings?.venue);
+let pendingVenue = venue;
+const showroom = garage();
+const pickVenue = venueButtons($('venues'), (id) => {
+  pendingVenue = id;
+  pickVenue(id);
+});
+const mapVenues = venueButtons($('map-venues'), (id) => {
+  venue = pendingVenue = id;
+  pickVenue(id);
+  persistSettings();
+  $('map-dialog').close();
+  update();
+});
+function saveBest() {
+  try {
+    localStorage.setItem('parking-lab-best', JSON.stringify(best));
+    return true;
+  } catch {
+    return false;
+  }
+}
+if (Object.keys(best).length) saveBest();
 function exerciseOptions() {
   const kind = $('exercise').value,
     garage = kind === 'garage',
@@ -150,24 +194,20 @@ if (
 )
   $('difficulty').value = savedSettings.difficulty;
 function historyUI() {
-  const wins = history.filter((h) => h.passed),
-    completed = Object.keys(COURSE_NAMES).filter((kind) =>
-      wins.some((h) => h.exercise === kind),
-    );
+  const wins = history.filter((h) => h.passed);
+  const completed = Object.keys(best);
   $('history').textContent = history.length
-    ? `已練習 ${history.length} 次 · 成功 ${wins.length} 次 · 課程完成 ${completed.length} / 5`
-    : '每項課程各完成一次，累積你的駕駛進度。';
+    ? `最近 ${history.length} 次 · 成功 ${wins.length} 次 · 通關 ${completed.length} / 5`
+    : '每個不同關卡首次通過，都能解鎖一款車。';
   $('course-records').replaceChildren(
     ...Object.entries(COURSE_NAMES).map(([kind, name]) => {
       const row = document.createElement('div'),
         label = document.createElement('span'),
         score = document.createElement('strong'),
-        records = wins.filter((h) => h.exercise === kind);
+        passed = Object.hasOwn(best, kind);
       label.textContent = name;
-      score.textContent = records.length
-        ? `✓ ${Math.max(...records.map((h) => h.score))} 分`
-        : '尚未完成';
-      row.className = records.length ? 'course-completed' : '';
+      score.textContent = passed ? `✓ ${best[kind]} 分` : '尚未完成';
+      row.className = passed ? 'course-completed' : '';
       row.append(label, score);
       return row;
     }),
@@ -232,8 +272,12 @@ function reset() {
     $('difficulty').value,
     Number($('side').value),
     $('exercise').value,
+    vehicle,
   );
+  lastPicture = '';
+  accumulator = 0;
   car = { ...scene.start };
+  clearInput();
   lessonPlan = parkingPlan(scene);
   stats = { hits: 0, corrections: 0, time: 0 };
   lastDirection = null;
@@ -268,7 +312,7 @@ bindSteering(
   setSteer,
   (v) => (steeringHeld = v),
 );
-$('camera-choice').onchange = (e) => setView(e.target.value);
+
 document
   .querySelectorAll('[data-gear]')
   .forEach((b) => (b.onclick = () => gear(b.dataset.gear)));
@@ -320,6 +364,7 @@ document.addEventListener('visibilitychange', () => {
 });
 window.addEventListener('keydown', (e) => {
   if (
+    $('map-dialog').open ||
     $('setup').open ||
     $('result').open ||
     $('shortcuts').open ||
@@ -371,16 +416,62 @@ function showAids(value) {
 showAids(false);
 $('hud-toggle').onclick = () =>
   showAids(!document.body.classList.contains('show-aids'));
-$('settings').onclick = () => {
+// Keep changes in the modal provisional until the user starts a run.
+let previousOptions;
+function openSetup() {
   clearInput();
   historyUI();
+  pendingVenue = venue;
+  pickVenue(venue);
+  showroom.open(vehicle, best);
+  previousOptions = [
+    'exercise',
+    'difficulty',
+    'side',
+    'mode',
+    'fov',
+    'camera-choice',
+    'guides',
+    'mirror-curb',
+    'slow',
+  ].map((id) => {
+    const el = $(id),
+      key = el.type === 'checkbox' ? 'checked' : 'value';
+    return { el, key, value: el[key] };
+  });
   $('setup').showModal();
+  $('setup-title').focus({ preventScroll: true });
+  document.querySelector('.setup-scroll').scrollTop = 0;
+}
+function cancelSetup() {
+  for (const { el, key, value } of previousOptions) {
+    el[key] = value;
+    if (el.id === 'exercise') exerciseOptions();
+  }
+  if (!started) reset();
+}
+$('settings').onclick = openSetup;
+$('travel').onclick = () => {
+  clearInput();
+  mapVenues(venue);
+  stationList(scene.kind, best, (kind) => {
+    $('map-dialog').close();
+    if (kind !== scene.kind) startCourse(kind);
+  });
+  $('map-dialog').showModal();
+};
+$('map-close').onclick = () => $('map-dialog').close();
+$('map-garage').onclick = () => {
+  $('map-dialog').close();
+  openSetup();
 };
 function persistSettings() {
   try {
     localStorage.setItem(
       'parking-lab-settings',
       JSON.stringify({
+        vehicle: vehicle.id,
+        venue,
         ...Object.fromEntries(
           ['exercise', 'difficulty', 'side', 'mode', 'fov'].map((id) => [
             id,
@@ -397,16 +488,21 @@ function persistSettings() {
 $('setup')
   .querySelector('form')
   .addEventListener('submit', (e) => {
-    if (e.submitter?.value === 'start') {
-      persistSettings();
-      reset();
-    } else if (!started) reset();
+    if (e.submitter?.value !== 'start') {
+      cancelSetup();
+      return;
+    }
+    vehicle = showroom.selected();
+    venue = pendingVenue;
+    render.view = $('camera-choice').value;
+    persistSettings();
+    reset();
   });
-$('setup').addEventListener('cancel', () => {
-  if (!started) reset();
-});
-$('setup').addEventListener('close', () => {
-  if (!started) reset();
+$('setup').addEventListener('cancel', cancelSetup);
+$('result').addEventListener('cancel', (event) => {
+  event.preventDefault();
+  if (!$('continue').hidden) $('continue').click();
+  else $('again').click();
 });
 $('again').onclick = () => {
   $('result').close();
@@ -437,8 +533,24 @@ $('finish').onclick = () => {
     date: new Date().toISOString(),
     difficulty: $('difficulty').value,
     exercise: scene.kind,
+    vehicle: vehicle.id,
+    venue,
     mode: exam ? 'exam' : 'practice',
   };
+  const before = unlocked(best).length;
+  best = bestScores(best, [entry]);
+  const reward = unlocked(best)[before];
+  const savedBest = saveBest();
+  $('reward').hidden = !reward;
+  if (reward) {
+    $('reward').querySelector('img').src = showroom.photo(reward);
+    $('reward').querySelector('span').textContent =
+      '已解鎖' + reward.name + ' · 換車挑戰下一關';
+    $('reward').onclick = () => {
+      vehicle = reward;
+      $('next-course').click();
+    };
+  }
   history.push(entry);
   history = history.slice(-50);
   try {
@@ -447,6 +559,7 @@ $('finish').onclick = () => {
     toast('瀏覽器無法儲存成績，但仍可繼續練習。');
   }
   const reasons = [];
+  const resultTitle = r.passed ? '通關成功' : '尚未通關';
   if (exam && stats.hits > 0) reasons.push('測驗需全程零碰撞；請重新挑戰');
   if (r.routeComplete === false) reasons.push('請依順序完成全程，再回終點停妥');
   if (!r.parked) reasons.push('停穩後請排 P 檔');
@@ -454,7 +567,12 @@ $('finish').onclick = () => {
   if (r.angle >= r.angleLimit)
     reasons.push(`車身與格線未對齊，請調整到 ${r.angleLimit}° 內`);
   $('result-body').innerHTML =
-    `<p>${r.passed ? '漂亮，完成練習了。' : '還差一點，找回節奏。'}</p><h2>${r.passed ? '這次完成得很好' : '每次調整，都更接近入位'}</h2><div class="score">${r.score}<span style="font-size:18px"> / 100</span></div><p>${r.passed ? '已完成指定步驟，入框對齊、停穩排 P。' : reasons.join('<br>')}<br>${isDrivingCourse(scene) ? '最近路緣' : scene.kind === 'garage' ? '後方' : '路緣'} ${Math.round(r.curb * 100)} cm · 角度 ${r.angle.toFixed(1)}°<br>碰撞 ${stats.hits} 次 · 修正 ${stats.corrections} 次 · ${Math.floor(stats.time)} 秒</p><p class="result-note">位置 ${r.breakdown.position} / ${isDrivingCourse(scene) ? 35 : 55}　方向 ${r.breakdown.alignment} / 25　${isDrivingCourse(scene) ? '全程' : '路緣'} ${r.breakdown.curb} / ${isDrivingCourse(scene) ? 40 : 20}<br>${exam ? '測驗標準' : '練習模式：前 6 次修正不扣分'} · 本次扣分 ${r.breakdown.penalty}</p>`;
+    `<p>${VENUES[venue]} · ${COURSE_NAMES[scene.kind]} · ${vehicle.name}</p><h2 id="result-heading">${resultTitle}</h2><div class="score">${r.score}<span style="font-size:18px"> / 100</span></div><p>${r.passed ? '已完成指定步驟，入框對齊、停穩排 P。' : reasons.join('<br>')}<br>${isDrivingCourse(scene) ? '最近路緣' : scene.kind === 'garage' ? '後方' : '路緣'} ${Math.round(r.curb * 100)} cm · 角度 ${r.angle.toFixed(1)}°<br>碰撞 ${stats.hits} 次 · 修正 ${stats.corrections} 次 · ${Math.floor(stats.time)} 秒</p><p class="result-note">位置 ${r.breakdown.position} / ${isDrivingCourse(scene) ? 35 : 55}　方向 ${r.breakdown.alignment} / 25　${isDrivingCourse(scene) ? '全程' : '路緣'} ${r.breakdown.curb} / ${isDrivingCourse(scene) ? 40 : 20}<br>${exam ? '測驗標準' : '練習模式'} · 本次扣分 ${r.breakdown.penalty}</p>`;
+  if (!savedBest)
+    $('result-body').insertAdjacentHTML(
+      'beforeend',
+      '<p>無法儲存進度，關閉頁面後可能遺失。</p>',
+    );
   $('continue').hidden = exam || r.passed;
   const kinds = Object.keys(COURSE_NAMES),
     nextKind = kinds[(kinds.indexOf(scene.kind) + 1) % kinds.length];
@@ -466,12 +584,15 @@ $('finish').onclick = () => {
 };
 $('next-course').onclick = () => {
   $('result').close();
-  $('exercise').value = $('next-course').dataset.kind;
+  startCourse($('next-course').dataset.kind);
+};
+function startCourse(kind) {
+  $('exercise').value = kind;
   exerciseOptions();
   persistSettings();
   reset();
-  toast(COURSE_NAMES[scene.kind] + '，準備好了。');
-};
+  toast(COURSE_NAMES[scene.kind] + ' · ' + vehicle.name);
+}
 function lessonStage() {
   manualLessonPhase = lessonProgress(
     car,
@@ -535,6 +656,9 @@ function update() {
   $('angle-label').textContent = lesson.angleLabel;
   $('parallel-sources').hidden = scene.kind !== 'parallel';
   $('garage-steps').hidden = scene.kind !== 'garage';
+  $('venue-label').textContent = VENUES[venue];
+  $('travel').title =
+    VENUES[venue] + ' · ' + vehicle.name + ' · 切換場地與關卡';
   $('exercise-label').textContent = COURSE_NAMES[scene.kind];
   if (!demoFrames && !demonstrated)
     $('demo').textContent = isDrivingCourse(scene)
@@ -603,6 +727,7 @@ function update() {
     started &&
     !finished &&
     !demoPaused &&
+    !$('map-dialog').open &&
     !$('setup').open &&
     !$('result').open &&
     !$('shortcuts').open &&
@@ -795,11 +920,17 @@ function frame(now) {
   const paused =
     !started ||
     finished ||
+    $('map-dialog').open ||
     $('setup').open ||
     $('result').open ||
     $('shortcuts').open;
   audio.setActive(!paused && !demoPaused && !document.hidden);
-  const coachEnabled = audio.active && audio.options.coach && !audio.options.muted && !exam && !demonstrated;
+  const coachEnabled =
+    audio.active &&
+    audio.options.coach &&
+    !audio.options.muted &&
+    !exam &&
+    !demonstrated;
   if (!coachEnabled) coachVoice.stop();
   if (!paused && !drag) {
     const head = advanceLook(
@@ -889,7 +1020,8 @@ function frame(now) {
   ui += dt;
   if (ui > 0.06) {
     update();
-    if (coachEnabled) coachVoice.announce(manualLessonPhase, $('coach-title').textContent);
+    if (coachEnabled)
+      coachVoice.announce(manualLessonPhase, $('coach-title').textContent);
     ui = 0;
   }
   hazardLit = hazards && Math.floor(now / 500) % 2 === 0;
@@ -909,6 +1041,8 @@ function frame(now) {
     render.lookPitch,
     render.fov,
     scene.kind,
+    venue,
+    vehicle.id,
     scene.side,
     scene.length,
     scene.target.width,
@@ -927,6 +1061,7 @@ function frame(now) {
   if (picture !== lastPicture && now - lastPictureAt >= 40) {
     render.adaptQuality(dt);
     renderSystem.beginFrame(car, scene, {
+      venue,
       guides:
         $('guides').checked &&
         (render.view !== 'driver' ||
@@ -976,14 +1111,14 @@ function frame(now) {
   }
   requestAnimationFrame(frame);
 }
-window.addEventListener('parking:ready', () => $('setup').showModal(), {
+window.addEventListener('parking:ready', openSetup, {
   once: true,
 });
 initialiseFeedback();
 setView('driver');
 update();
 requestAnimationFrame(frame);
-if (!window.parkingBoot) $('setup').showModal();
+if (!window.parkingBoot) openSetup();
 
 let impactTimer;
 function impactFeedback() {
@@ -1076,7 +1211,11 @@ function initialiseFeedback() {
   $('shortcuts').addEventListener('close', clearInput);
   bindShortcuts({
     enabled: () =>
-      started && !$('setup').open && !$('result').open && !$('shortcuts').open,
+      started &&
+      !$('map-dialog').open &&
+      !$('setup').open &&
+      !$('result').open &&
+      !$('shortcuts').open,
     onHold: observeLesson,
   });
 }

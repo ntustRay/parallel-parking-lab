@@ -34,8 +34,8 @@ export function parkingPlan(scene){
   const margin=.15;
   if(!Number.isFinite(low)||!Number.isFinite(high)||high-low<margin*2)return null;
   // Stay as close to the initial rear alignment as the full swept body allows.
-  const startZ=Math.max(low+margin,Math.min(scene.obstacles[0].z,high-margin-.05));
-  return {startZ,rearAlignmentExtra:scene.obstacles[0].z-startZ,turnAngle:35,safeStartMin:low+margin,safeStartMax:high-margin,path};
+  const startZ=Math.max(low+margin,Math.min(scene.start.z,high-margin-.05));
+  return {startZ,rearAlignmentExtra:scene.start.z-startZ,turnAngle:35,safeStartMin:low+margin,safeStartMax:high-margin,path};
 }
 function runner(initial){
   let state={...initial};
@@ -75,7 +75,7 @@ export function demonstration(scene){
   // Include a stopped positioning frame before selecting reverse.
   const frames=[{...scene.start,lessonPhase:0,lessonAction:'position',demoInput:{throttle:false,brake:true,slow:true}}];
   frames.push({...scene.start,gear:'R',lessonPhase:1,lessonAction:'align',demoInput:{throttle:false,brake:true,slow:true}});
-  if(!run(1,'R',0,false,s=>s.z<=scene.obstacles[0].z,6000,'align'))return null;
+  if(!run(1,'R',0,false,s=>s.z<=scene.start.z,6000,'align'))return null;
   if(!run(1,'R',0,true,s=>s.speed===0,6000,'align'))return null;
   if(!run(1,'R',0,false,s=>s.z-plan.startZ<=s.speed*s.speed/12,6000,'clearance'))return null;
   if(!run(1,'R',0,true,s=>s.speed===0,6000,'clearance'))return null;
@@ -90,7 +90,7 @@ export function demonstration(scene){
   }
   const final=frames.at(-1);
   if(frames.some(s=>collision(s,scene))||!result({...final,gear:'P'},scene,{hits:0,corrections:1},{exam:true}).passed)return null;
-  const demoPlan={rearAlignmentExtra:scene.obstacles[0].z-shift,turnAngle:plan.turnAngle,safeStartMin:plan.safeStartMin,safeStartMax:plan.safeStartMax};
+  const demoPlan={rearAlignmentExtra:scene.start.z-shift,turnAngle:plan.turnAngle,safeStartMin:plan.safeStartMin,safeStartMax:plan.safeStartMax};
   for(const frame of frames)frame.demoPlan=demoPlan;
   frames.push({...final,gear:'P',lessonPhase:3,lessonAction:'parked',demoPlan,demoInput:{throttle:false,brake:true,slow:true,holdSteering:true}});
   return frames;

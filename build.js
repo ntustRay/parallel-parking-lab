@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { models, photos } from './tools/asset-files.mjs';
 import { createHash } from 'node:crypto';
 import { collectModules, readStyles, rewriteImports } from './tools/modules.mjs';
 
@@ -13,7 +14,7 @@ const css = await readStyles(root),
   analytics = (await fs.readFile('tools/mr-consent-0.1.3.js', 'utf8')) + '\n' +
     (await fs.readFile('tools/pages-analytics.js', 'utf8'));
 const assets = await Promise.all(
-  ['sedan-cabin.glb', 'sedan-exterior.glb', 'sedan-studio.webp'].map(async (file) => ({
+  [...models, ...photos].map(async (file) => ({
     file,
     data: await fs.readFile('assets/' + file),
   })),
@@ -71,5 +72,5 @@ try {
   if (error.code !== 'ENOENT') throw error;
 }
 console.log(
-  'Static build: _site/ (' + hash + ', ' + modules.length + ' modules, 2 GLBs)',
+  'Static build: _site/ (' + hash + ', ' + modules.length + ' modules, '+ models.length +' GLBs)',
 );

@@ -10,6 +10,14 @@
 
 [練習設定](docs/screenshots/setup.webp) · [跟車視角](docs/screenshots/chase.webp) · [手機操作](docs/screenshots/mobile-reverse.webp) · [Blender Cycles 車模渲染圖](assets/sedan-studio.webp)
 
+## 選車與換場地
+
+1. 進入車庫，從四門房車或小型掀背開始。點選其他車可預覽車身、尺寸和解鎖條件。
+2. 自己通過一個新項目，就依序解鎖雙門跑車、旅行車、休旅車、廂型車、雙廂皮卡。練習和測驗都算。同一課程換場地、重複通過或觀看示範不會增加解鎖數。同一瀏覽器仍保有的舊通關紀錄會自動帶入。
+3. 駕駛中按左上角的場地名稱。切換考試場地、市區或鄉村會保留位置和本次進度。選另一關會從該站起點重新計分。各站保留獨立的駕駛範圍。
+
+[實作需求](docs/driving-grounds.md) · [場地與關卡](docs/screenshots/map.webp) · [首次通關](docs/screenshots/reward.webp)
+
 ## 練習項目
 
 | 課程 | 練習內容 |
@@ -107,10 +115,11 @@ GitHub Actions 預設執行 unit tests、靜態／離線建置與 Pages 部署�
 
 | 模組 | 責任 |
 | --- | --- |
+| `fleet.js`、`progress.js`、`garage.js` | 車型尺寸、解鎖進度、選車和切站 |
 | `vehicle-spec.js`、`physics.js`、`courses.js`、`simulation.js` | 共用尺寸、車輛動態、碰撞、課程進度與評分 |
 | `assets/*.glb`、`model-assets.js` | 可替換的車內／車外模型與載入檢查 |
 | `cockpit.js`、`vehicle-view.js` | 動態儀表、鏡面、方向盤、輪軸與車燈 |
-| `scene.js`、`streetscape.js`、`renderer.js`、`camera-rig.js`、`render-layout.js` | 程序生成場地、單一渲染系統、相機與畫面配置 |
+| `grounds.js`、`scenery.js`、`scene.js`、`streetscape.js`、`renderer.js`、`camera-rig.js`、`render-layout.js` | 程序生成場地、單一渲染系統、相機與畫面配置 |
 | `game.js`、`steering.js`、`training.js`、`lessons.js` | 操作、固定步長協調、示範與教學 |
 | `models/`、`tools/` | 模型製作來源、GLB 建置、離線打包、截圖與發佈 |
 
@@ -118,7 +127,9 @@ GitHub Actions 預設執行 unit tests、靜態／離線建置與 Pages 部署�
 
 可直接開啟 [Blender 車模](models/sedan.blend)。重新製作模型需安裝 Blender 4.3（本版使用 4.3.2），執行 `npm run build:models -- --save --studio` 產生 GLB、可編輯車模與設定頁主圖。一般遊戲啟動、測試和建置只讀取現成資產，不需要安裝 Blender；直接替換 GLB 時，依 [模型介面](assets/README.md) 保留尺寸與必要節點。詳見 [車模與渲染架構](docs/model-architecture.md)。
 
-場景採公尺尺度的緊湊房車與低速車輛近似模型，適合練習觀察與操作順序；車內視線尚未經實車標定。迴轉課程使用封閉訓練場景。
+執行 `npm run build:fleet -- --studio` 重建另外六款車和車庫預覽圖，以 `npm run build:grounds` 重建場景物件。安裝 Playwright 和 Chromium 後，可用 `npx playwright test e2e/grounds.spec.js` 驗證實際操作解鎖、讀檔、換景和切關。
+
+車輛採公尺尺度的低速近似模型，適合練習觀察與操作順序。七款外觀共用車艙，依車型調整視點與鏡面，尚未經實車標定。三種場地都是封閉練習區。
 
 ## 授權
 

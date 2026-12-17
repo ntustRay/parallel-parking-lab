@@ -3,12 +3,12 @@ import random
 from math import radians
 random.seed(4)
 scene.render.engine = 'CYCLES'
-scene.cycles.samples = 96
+scene.cycles.samples = 20 if variant else 96
 scene.cycles.use_denoising = False
 scene.cycles.max_bounces = 5
 scene.render.resolution_x = 1120
 scene.render.resolution_y = 960
-scene.render.resolution_percentage = 100
+scene.render.resolution_percentage = 75 if variant else 100
 scene.view_settings.view_transform = 'AgX'
 scene.view_settings.look = 'AgX - Medium High Contrast'
 scene.world = bpy.data.worlds.new('Courtyard')
@@ -66,5 +66,5 @@ camera.rotation_euler = (xyz((0,.64,-.27))-camera.location).to_track_quat('-Z','
 scene.camera = camera
 scene.render.image_settings.file_format = 'WEBP'
 scene.render.image_settings.quality = 92
-scene.render.filepath = str(out/'sedan-studio.webp')
+scene.render.filepath = str(out/(kind+'-studio.webp'))
 bpy.ops.render.render(write_still=True)

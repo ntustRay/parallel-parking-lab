@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises';
+import { models, photos } from './asset-files.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { collectModules, readStyles } from './modules.mjs';
@@ -17,7 +18,7 @@ const threeLicense = await fs.readFile(
 );
 const cuesNotice = await fs.readFile(path.join(root, 'vendor/micro-cues/NOTICE.txt'), 'utf8');
 const assets = {};
-for (const file of ['sedan-cabin.glb', 'sedan-exterior.glb'])
+for (const file of [...models, ...photos.slice(1)])
   assets[file] = (await fs.readFile(path.join(root, 'assets', file))).toString(
     'base64',
   );

@@ -46,7 +46,9 @@ def finish(name, rgb, rough=.5, metal=0, coat=0, light=None, power=0):
     return mat
 
 
-paint = finish('body-paint', '176371', .235, .5, .82)
+variant = spec.get('variant')
+kind = variant['id'] if variant else 'sedan'
+paint = finish('body-paint', variant['paint'][1:] if variant else '176371', .235, .5, .82)
 glass = finish('solar-glass', '142938', .125, .41, .85)
 onyx = finish('piano-black', '101419', .25, .31)
 tire = finish('rubber', '17191d', .89)
@@ -196,11 +198,11 @@ def coachwork():
                     for t in [pi*i/20 for i in range(21)]]
             strip(tire, [row[:2] for row in arch])
             strip(paint, [row[1:] for row in arch])
-        for z in [-.93,.146,.885]:
+        for z in ([-.93,.51] if kind=='coupe' else [-.93,.146,.885]):
             tube(onyx, [(s*x,h,z+shift) for x,h,shift in
                         [(.877,.24,0),(.868,.31,0),(.89,.64,.012),(.886,belt(z)-.04,0),
                          (.849,belt(z),-.02)]],.004,4)
-        for z in [-.045,.731]:
+        for z in ([.322] if kind=='coupe' else [-.045,.731]):
             block(onyx,(s*.873,.739,z),(.024,.039,.188),.011)
             block(metal,(s*.889,.741,z),(.022,.022,.162),.009)
         block(onyx,(s*.853,.194,0),(.064,.075,1.89),.018)
@@ -314,7 +316,7 @@ def wheel(s):
     lathe(onyx,[(.091,.001),(.091,.151),(.094,.151),(.094,.001)],24)
     lathe(metal,[(.101,.001),(.101,.047),(.114,.046),(.114,.001)],16)
     lathe(onyx,[(.115,0),(.115,.024)],16)
-    for t in angles(5):
+    for t in angles({'coupe':9, 'wagon':7, 'hatch':4, 'van':6, 'pickup':6}.get(kind,5)):
         for sign in sides:
             strip(metal,[[(s*x,r*cos(t+sign*a),r*sin(t+sign*a))
                           for a,x in [(angle-w,.097),(angle-w,.109),(angle+w,.11),(angle+w,.098)]]
@@ -324,7 +326,11 @@ def wheel(s):
 axles = [car['length']/2 - car['rear'] - offset for offset in [car['wheelbase'], 0]]
 exterior = start('exterior')
 coachwork()
-glazing()
+if variant:
+    exec(Path(__file__).with_name('coachwork.py').read_text())
+    custom_roof(kind)
+else:
+    glazing()
 for s in sides:
     for end,z in zip(('front','rear'),axles):
         side = 'left' if s < 0 else 'right'
@@ -338,6 +344,8 @@ for (parent,mat,label),(points,_,_) in parts.items():
             if abs(v.y) > 1.9:
                 limit = 2.2225 if v.y > 0 else 2.2165
                 v.y = copysign(1.9 + (abs(v.y)-1.9)*(half_length-1.9)/(limit-1.9), v.y)
+if variant:
+    fit_platform(variant)
 export()
 
 
@@ -508,16 +516,18 @@ def steering():
     pivot = root
 
 
-interior = start('cabin')
-tub()
-upholstery()
-dash()
-steering()
-export()
-if '--save' in sys.argv:
-    bpy.context.preferences.filepaths.save_version = 0
-    bpy.ops.wm.save_as_mainfile(filepath=str(out.parent/'models'/'sedan.blend'), compress=True)
+if not variant:
+    interior = start('cabin')
+    tub()
+    upholstery()
+    dash()
+    steering()
+    export()
+    if '--save' in sys.argv:
+        bpy.context.preferences.filepaths.save_version = 0
+        bpy.ops.wm.save_as_mainfile(filepath=str(out.parent/'models'/'sedan.blend'), compress=True)
 if '--studio' in sys.argv:
-    for obj in interior.children_recursive:
-        obj.hide_render = True
+    if not variant:
+        for obj in interior.children_recursive:
+            obj.hide_render = True
     exec(Path(__file__).with_name('studio.py').read_text())

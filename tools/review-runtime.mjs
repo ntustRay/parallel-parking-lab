@@ -7,7 +7,7 @@ const { chromium } = await import(
     ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href
     : 'playwright'
 );
-const browser = await chromium.launch({ headless: true });
+const browser = await chromium.launch({ headless: true, executablePath:process.env.CHROMIUM_EXECUTABLE });
 const root = path.resolve('_site'),
   errors = [],
   unexpected = [];

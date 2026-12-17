@@ -27,7 +27,7 @@ try{
   await page.evaluate(()=>document.fonts.ready);
   // Exercise the same static build at phone and tablet widths. Keep the
   // screenshots in the optional CI artifact, out of the downloadable game.
-  const studio = page.locator('.showroom img');
+  const studio = page.locator('#studio');
   await studio.evaluate(img => img.decode());
   for (const [w,h] of [[360,740],[390,844],[844,390],[1280,720],[width,height]]) {
     await page.setViewportSize({width:w,height:h});
@@ -42,6 +42,10 @@ try{
     if (!layout) throw Error('Setup overflow or inaccessible start button at '+w+'x'+h);
     await page.screenshot({path:path.join(output,'setup-'+w+'.png')});
   }
+  await page.locator('[data-vehicle="pickup"]').click();
+  if(!await page.locator('#start').isDisabled()) throw Error('Locked car can start');
+  await page.screenshot({path:path.join(output,'locked.png')});
+  await page.locator('#return-car').click();
   await page.locator('#start').click();
   const captures=[];
   for(const [name,title,yaw] of [['02-driver','第一人稱・儀表與前擋',0],['cabin-left','左側・車窗與路面',-90],['cabin-right','右側・副駕座與門板',90],['cabin-rear','回頭・後座與後窗',145]]){
@@ -83,10 +87,26 @@ try{
     await page.waitForTimeout(300);
     await page.screenshot({path:path.join(output,view+'.png')});
   }
+  await page.locator('#travel').click();
+  await page.screenshot({path:path.join(output,'map.png')});
+  await page.locator('#map-close').click();
+  await page.locator('#hud-toggle').click();
+  await page.screenshot({path:path.join(output,'coach.png')});
+  await page.locator('#hud-toggle').click();
+  await page.locator('#shortcut-toggle').click();
+  await page.screenshot({path:path.join(output,'help.png')});
+  await page.locator('#shortcuts-close').click();
+  await page.locator('#finish').click();
+  await page.screenshot({path:path.join(output,'result.png')});
+  await page.locator('#again').click();
   await page.setViewportSize({width:390,height:844});
   await page.locator('#gear-reverse').click();
   await page.locator('#gear-reverse.selected').waitFor();
   await page.screenshot({path:path.join(output,'mobile-reverse.png')});
+  await page.locator('#hud-toggle').click();
+  await page.screenshot({path:path.join(output,'mobile-coach.png')});
+  await page.setViewportSize({width:844,height:390});
+  await page.screenshot({path:path.join(output,'landscape-coach.png')});
   if(errors.length)throw new Error(errors.join("; "));
   const manifest={version,commit:process.env.GITHUB_SHA||null,capturedAt:new Date().toISOString(),complete:true,captures};
   await fs.writeFile(path.join(output,'manifest.json'),JSON.stringify(manifest,null,2)+'\n');

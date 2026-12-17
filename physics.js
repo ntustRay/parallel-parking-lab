@@ -7,11 +7,11 @@ export const DRIVE=Object.freeze({creepForward:.65,creepReverse:.5,precisionCree
 // Two 3.25 m lanes, with a 2.6 m practice parking strip on each side.
 export const ROAD=Object.freeze({laneWidth:3.25,parkingWidth:2.6,curb:5,oppositeCurb:-6.7,divider:-.85,curbHeight:.15,sidewalkWidth:3.5});
 export const BAYS=Object.freeze({normal:{length:6,width:2.5},compact:{length:5.5,width:2.5},tight:{length:5,width:2.3}});
-export function frontWheelAngles(steer){
-  const center=steer*CAR.maxSteer;
+export function frontWheelAngles(steer,spec=CAR){
+  const center=steer*spec.maxSteer;
   if(Math.abs(center)<1e-9)return {left:0,right:0};
-  const radius=CAR.wheelbase/Math.tan(center);
-  return {left:Math.atan(CAR.wheelbase/(radius+CAR.track/2)),right:Math.atan(CAR.wheelbase/(radius-CAR.track/2))};
+  const radius=spec.wheelbase/Math.tan(center);
+  return {left:Math.atan(spec.wheelbase/(radius+spec.track/2)),right:Math.atan(spec.wheelbase/(radius-spec.track/2))};
 }
 export const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 // The visible bumpers and the collision envelope share the same tapered plan.
@@ -20,7 +20,7 @@ export function bodyHalfWidth(z,car=CAR){
   const half=car.length/2,w=car.width/2;
   return w-Math.max(0,(z-(half-.42))/.42)*.16-Math.max(0,(-z-(half-.34))/.34)*.14;
 }
-export function corners(s,car=CAR){
+export function corners(s,car=s.spec??CAR){
   const f={x:Math.sin(s.angle),z:Math.cos(s.angle)},r={x:Math.cos(s.angle),z:-Math.sin(s.angle)},half=car.length/2;
   const outline=[[-1,-half],[-1,-half+.34],[-1,half-.42],[-1,half],[1,half],[1,half-.42],[1,-half+.34],[1,-half]];
   return outline.map(([side,z])=>{const x=side*bodyHalfWidth(z,car);return {x:s.x+x*r.x+z*f.x,z:s.z+x*r.z+z*f.z};});
@@ -59,8 +59,9 @@ export function step(s,input,dt){
   }
   const distance=(s.speed+t.speed)*.5*dt;
   if(distance===0)return t;
-  const curvature=Math.tan((s.steer+t.steer)*.5*CAR.maxSteer)/CAR.wheelbase;
-  const offset=CAR.length/2-CAR.rear;
+  const spec=s.spec??CAR;
+  const curvature=Math.tan((s.steer+t.steer)*.5*spec.maxSteer)/spec.wheelbase;
+  const offset=spec.length/2-spec.rear;
   let rx=s.x-Math.sin(s.angle)*offset,rz=s.z-Math.cos(s.angle)*offset;
   t.angle=s.angle+distance*curvature;
   if(Math.abs(curvature)<1e-9){rx+=Math.sin(s.angle)*distance;rz+=Math.cos(s.angle)*distance;}
@@ -68,31 +69,32 @@ export function step(s,input,dt){
   t.x=rx+Math.sin(t.angle)*offset;t.z=rz+Math.cos(t.angle)*offset;
   return t;
 }
-export function scenario(level='normal',side=1,kind='parallel'){
-  if(kind==='garage')return garageScenario(level,side);
+export function scenario(level='normal',side=1,kind='parallel',spec=CAR){
+  if(kind==='garage')return garageScenario(level,side,spec);
   const {length,width}=BAYS[level]||BAYS.normal;
   const parkedX=(ROAD.curb-width/2)*side,obstacleZ=length,sideGap=.5;
   const target={x:parkedX,z:0,width,length,angle:0};
   const parkingBays=[obstacleZ,0,-obstacleZ].map((z,i)=>({...target,z,active:i===1,number:String(i+1).padStart(2,'0')}));
-  return {kind:'parallel',length,side,sideGap,curb:ROAD.curb*side,target,parkingBays,obstacles:[{x:parkedX,z:obstacleZ,angle:0},{x:parkedX,z:-obstacleZ,angle:0}],start:{x:parkedX-(CAR.width+sideGap)*side,z:obstacleZ,angle:0,speed:0,acceleration:0,steer:0,steerVelocity:0,steerTarget:null,gear:'P'}};
+  return {kind:'parallel',length,side,sideGap,curb:ROAD.curb*side,target,parkingBays,obstacles:[{x:parkedX,z:obstacleZ,angle:0},{x:parkedX,z:-obstacleZ,angle:0}],start:{spec,x:parkedX-((spec.width+CAR.width)/2+sideGap)*side,z:obstacleZ+(spec.length-CAR.length)/2,angle:0,speed:0,acceleration:0,steer:0,steerVelocity:0,steerTarget:null,gear:'P'}};
 }
-function garageScenario(level,side){
+function garageScenario(level,side,spec){
   const {length,width}=({easy:{length:5.5,width:2.8},normal:{length:5.5,width:2.5},hard:{length:5.2,width:2.4}})[level]||{length:5.5,width:2.5};
   const angle=-side*Math.PI/2,target={x:(2.4+length/2)*side,z:0,width,length,angle};
-  return {kind:'garage',length,side,sideGap:2.4-.1-CAR.width/2,curb:(2.8+length)*side,
+  return {kind:'garage',length,side,sideGap:2.4-.1-spec.width/2,curb:(2.8+length)*side,
     bounds:{minX:-6.7,maxX:2.8+length,maxZ:16},target,
     parkingBays:[width+.35,0,-width-.35].map((z,i)=>({...target,z,active:i===1,number:String(i+1).padStart(2,'0')})),
     obstacles:[{x:target.x,z:width+.35,angle},{x:target.x,z:-width-.35,angle}],
-    start:{x:.1*side,z:7,angle:0,speed:0,acceleration:0,steer:0,steerVelocity:0,steerTarget:null,gear:'P'}};
+    start:{spec,x:.1*side,z:7,angle:0,speed:0,acceleration:0,steer:0,steerVelocity:0,steerTarget:null,gear:'P'}};
 }
 export function parkingLandmarks(car,scene){
-  const offset=CAR.length/2-CAR.rear;
+  const spec=car.spec??CAR;
+  const offset=spec.length/2-spec.rear;
   const rearAxleX=car.x-Math.sin(car.angle)*offset;
   const rearAxleZ=car.z-Math.cos(car.angle)*offset;
-  const outerRearWheelX=rearAxleX*scene.side-CAR.track/2*Math.cos(car.angle);
+  const outerRearWheelX=rearAxleX*scene.side-spec.track/2*Math.cos(car.angle);
   const outerLine=ROAD.curb-scene.target.width;
   const frontRearZ=scene.obstacles[0].z-CAR.length/2;
-  return {rearAlignment:car.z-CAR.length/2*Math.cos(car.angle)-frontRearZ,rearAxleAlignment:rearAxleZ-frontRearZ,outerRearWheelX,outerRearWheelToLine:outerRearWheelX-outerLine,targetAngle:35,sideGap:scene.sideGap};
+  return {rearAlignment:car.z-spec.length/2*Math.cos(car.angle)-frontRearZ,rearAxleAlignment:rearAxleZ-frontRearZ,outerRearWheelX,outerRearWheelToLine:outerRearWheelX-outerLine,targetAngle:35,sideGap:scene.sideGap};
 }
 function pointInArea(point,polygon){
   let inside=false;
@@ -139,7 +141,8 @@ const m=metrics(s,scene),margin=exam?0:.12,angleLimit=exam?8:12;
 const inside=insideBay(s,scene,margin);
 const parked=s.gear==='P',passed=inside&&m.angle<angleLimit&&m.stopped&&parked&&(!exam||stats.hits===0);
 const local=targetPosition(s,scene),position=55*clamp(1-Math.hypot(local.x/2.5,local.z/(scene.length/2)),0,1);
-const desiredClearance=scene.kind==='garage'?scene.bounds.maxX-Math.abs(scene.target.x)-CAR.length/2:ROAD.curb-Math.abs(scene.target.x)-CAR.width/2;
+const spec=s.spec??CAR;
+const desiredClearance=scene.kind==='garage'?scene.bounds.maxX-Math.abs(scene.target.x)-spec.length/2:ROAD.curb-Math.abs(scene.target.x)-spec.width/2;
 const alignment=25*clamp(1-m.angle/60,0,1),curb=20*clamp(1-Math.abs(m.curb-desiredClearance)/1.8,0,1);
 const penalty=exam?stats.hits*20+Math.max(0,stats.corrections-2)*4:Math.min(16,stats.hits*4)+Math.min(6,Math.max(0,stats.corrections-6));
 return {...m,inside,parked,passed,angleLimit,score:Math.max(0,Math.round(position+alignment+curb-penalty)),breakdown:{position:Math.round(position),alignment:Math.round(alignment),curb:Math.round(curb),penalty}};
