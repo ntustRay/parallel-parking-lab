@@ -49,7 +49,7 @@ export function updateExterior(
 ) {
   player.position.set(car.x, 0, -car.z);
   player.rotation.y = -car.angle;
-  const angles = frontWheelAngles(car.steer);
+  const angles = frontWheelAngles(car.steer, car.spec);
   for (const wheel of player.userData.frontWheels)
     wheel.rotation.y = -(wheel.position.x < 0 ? angles.left : angles.right);
   for (const lamp of player.userData.lights)

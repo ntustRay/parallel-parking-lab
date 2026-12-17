@@ -1,15 +1,18 @@
 import {CAR,clamp,scenario,step,collision,metrics,result,proximity} from './physics.js';
 
-const rearOffset=CAR.length/2-CAR.rear;
-const rear=s=>({x:s.x-Math.sin(s.angle)*rearOffset,z:s.z-Math.cos(s.angle)*rearOffset});
+const axleOffset=spec=>spec.length/2-spec.rear;
+const rear=s=>{
+  const offset=axleOffset(s.spec??CAR);
+  return {x:s.x-Math.sin(s.angle)*offset,z:s.z-Math.cos(s.angle)*offset};
+};
 export const COURSE_NAMES={parallel:'路邊停車',garage:'倒車入庫','s-curve':'S 彎前進／倒退','uturn-two':'雙線道迴轉','uturn-four':'四線道迴轉'};
 export function isDrivingCourse(scene){return Boolean(scene.drivingArea);}
-export function createScenario(level='normal',side=1,kind='parallel'){
-  if(kind==='s-curve')return sCurve(level,side);
-  if(kind.startsWith('uturn'))return uTurn(level,side,kind);
-  return scenario(level,side,kind);
+export function createScenario(level='normal',side=1,kind='parallel',spec=CAR){
+  if(kind==='s-curve')return sCurve(level,side,spec);
+  if(kind.startsWith('uturn'))return uTurn(level,side,kind,spec);
+  return scenario(level,side,kind,spec);
 }
-function start(x,z,angle=0){return {x,z,angle,speed:0,acceleration:0,steer:0,steerVelocity:0,steerTarget:null,gear:'P',courseProgress:0,reverseDistance:0};}
+function start(spec,x,z){return {spec,x,z,angle:0,speed:0,acceleration:0,steer:0,steerVelocity:0,steerTarget:null,gear:'P',courseProgress:0,reverseDistance:0};}
 function ribbon(points,width){
   const left=[],right=[];
   for(let i=0;i<points.length;i++){
@@ -18,7 +21,7 @@ function ribbon(points,width){
   }
   return {left,right,polygon:[...left,...right.toReversed()]};
 }
-function sCurve(level,side){
+function sCurve(level,side,spec){
   const width=({easy:4.4,normal:3.8,hard:3.5})[level]||3.8,R=10,turn=50*Math.PI/180,points=[];
   for(let z=-10;z<0;z+=.25)points.push({x:0,z});
   for(let i=0;i<=80;i++){const a=turn*i/80;points.push({x:R*(1-Math.cos(a)),z:R*Math.sin(a)});}
@@ -27,18 +30,19 @@ function sCurve(level,side){
   const end={...points.at(-1)};
   for(let z=.25;z<=10;z+=.25)points.push({x:end.x,z:end.z+z});
   for(const p of points)p.x*=side;
+  const rearOffset=axleOffset(spec);
   const path=points.filter(p=>p.z>=-5-rearOffset-.01&&p.z<=end.z+5+.01);
   path.unshift({x:0,z:-5-rearOffset});path.push({x:end.x*side,z:end.z+5});
   const edges=ribbon(points,width),target={x:0,z:-5,length:6,width,angle:0};
   const gates=[.24,.5,.76].map(f=>({...path[Math.round((path.length-1)*f)],fraction:f}));
-  return {kind:'s-curve',side,length:6,target,start:start(0,-5),parkingBays:[{...target,active:true,number:'START'}],obstacles:[],sideGap:0,
+  return {kind:'s-curve',side,length:6,target,start:start(spec,0,-5),parkingBays:[{...target,active:true,number:'START'}],obstacles:[],sideGap:0,
     drivingArea:edges.polygon,overviewPoints:edges.polygon,roadEdges:edges,centerline:points,path,gates,width,turnaround:{x:end.x*side,z:end.z+5+rearOffset},roadLabel:'S CURVE',level};
 }
-function uTurn(level,side,kind){
+function uTurn(level,side,kind,spec){
   const width=kind==='uturn-two'?6.5:13,half=width/2,lane=3.25,x=(kind==='uturn-four'?4.5:half-lane/2)*side;
   const target={x:-x,z:-12,length:6,width:lane,angle:-Math.PI*side};
   const polygon=[{x:-half,z:-17},{x:half,z:-17},{x:half,z:17},{x:-half,z:17}];
-  return {kind,side,length:6,target,start:start(x,-6),parkingBays:[{...target,active:true,number:'FINISH'}],obstacles:[],sideGap:0,
+  return {kind,side,length:6,target,start:start(spec,x,-6),parkingBays:[{...target,active:true,number:'FINISH'}],obstacles:[],sideGap:0,
     drivingArea:polygon,overviewPoints:polygon,width,lane,roadLabel:kind==='uturn-two'?'2 LANE TURN':'4 LANE TURN',level};
 }
 function gateCross(a,b,gate,direction,width){
@@ -120,7 +124,7 @@ function sDemonstration(scene){
       let look=nearest,total=0;
       while(look+direction>=0&&look+direction<path.length&&total<2.1){total+=Math.hypot(path[look+direction].x-path[look].x,path[look+direction].z-path[look].z);look+=direction;}
       const target=path[look],dx=target.x-p.x,dz=target.z-p.z,localX=dx*Math.cos(r.state.angle)-dz*Math.sin(r.state.angle),d2=dx*dx+dz*dz;
-      const steer=clamp(Math.atan(CAR.wheelbase*2*localX/Math.max(.1,d2))/CAR.maxSteer,-1,1);
+      const steer=clamp(Math.atan(scene.start.spec.wheelbase*2*localX/Math.max(.1,d2))/scene.start.spec.maxSteer,-1,1);
       if(!r.push(gear,steer,false,true))return null;
       if(i===29999)return null;
     }
@@ -134,7 +138,7 @@ function turnDemonstration(scene){
   // Position at the open turning area before turning; every frame uses step().
   while(r.state.z<0)if(!r.push('D',0,false,true))return null;
   if(!r.stop('D',0))return null;
-  const wide=scene.kind==='uturn-four',radius=Math.abs(scene.start.x),steer=wide?-side*Math.atan(CAR.wheelbase/radius)/CAR.maxSteer:-side;
+  const wide=scene.kind==='uturn-four',radius=Math.abs(scene.start.x),steer=wide?-side*Math.atan(scene.start.spec.wheelbase/radius)/scene.start.spec.maxSteer:-side;
   let gear='D';
   for(let segment=0;segment<9;segment++){
     const steering=gear==='D'?steer:-steer;
@@ -159,7 +163,7 @@ function turnDemonstration(scene){
     const s=r.state,target=scene.target;
     if(s.z<=target.z+.06)break;
     const p=rear(s),dx=target.x-p.x,dz=-3,localX=dx*Math.cos(s.angle)-dz*Math.sin(s.angle),d2=dx*dx+dz*dz;
-    const aim=clamp(Math.atan(CAR.wheelbase*2*localX/Math.max(.1,d2))/CAR.maxSteer,-1,1);
+    const aim=clamp(Math.atan(scene.start.spec.wheelbase*2*localX/Math.max(.1,d2))/scene.start.spec.maxSteer,-1,1);
     if(!r.push('D',aim,false,true))return null;
     if(i===11999)return null;
   }
@@ -184,5 +188,5 @@ export function drivingLesson(car,scene){
     ['接近反向，逐漸回正','看到反向車道出口後逐漸減少轉角；留意車頭外甩與後輪內輪差，不要搶著加速。'],
     ['沿反向車道停妥','回正後繼續沿反向車道進入 FINISH，完整入框、煞停排 P，再按 E 完成。']
   ];
-  return {title:lessons[phase][0],text:lessons[phase][1],landmark:s?`順序進度 ${Math.min(7,car.courseProgress||0)} / 7 · ${scene.width.toFixed(1)} m 道寬 · ${car.courseProgress>=4?'倒退回程':'前進去程'}`:`${narrow?'雙線道 6.5':'四線道 13.0'} m · 已轉向 ${Math.min(180,Math.max(0,-car.angle*scene.side*180/Math.PI)).toFixed(0)}°`,scale:`練習車 ${CAR.length.toFixed(2)} × ${CAR.width.toFixed(2)} m · 道路 ${scene.width.toFixed(1)} m`,clearanceLabel:'最近路緣',angleLabel:s?'起點方向差':'反向方向差'};
+  return {title:lessons[phase][0],text:lessons[phase][1],landmark:s?`順序進度 ${Math.min(7,car.courseProgress||0)} / 7 · ${scene.width.toFixed(1)} m 道寬 · ${car.courseProgress>=4?'倒退回程':'前進去程'}`:`${narrow?'雙線道 6.5':'四線道 13.0'} m · 已轉向 ${Math.min(180,Math.max(0,-car.angle*scene.side*180/Math.PI)).toFixed(0)}°`,scale:`練習車 ${scene.start.spec.length.toFixed(2)} × ${scene.start.spec.width.toFixed(2)} m · 道路 ${scene.width.toFixed(1)} m`,clearanceLabel:'最近路緣',angleLabel:s?'起點方向差':'反向方向差'};
 }

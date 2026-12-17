@@ -1,5 +1,5 @@
 import {isDrivingCourse,coursePhase,drivingLesson} from './courses.js';
-import {CAR,metrics,parkingLandmarks} from './physics.js';
+import {metrics,parkingLandmarks} from './physics.js';
 
 const parallel=[
   ['車尾已對齊，確認周圍','起點已與前車車尾對齊，兩車側向間距 50 cm。先看左右鏡及後方，踩住煞車再排 R 檔。'],
@@ -45,7 +45,7 @@ export function lessonContent(car,scene,phase,plan){
     landmark=phase<2?`側向間距 ${Math.round(scene.sideGap*100)} cm · ${Math.abs(m.rearAlignment)<.005?'車尾對齊 0 cm':`車尾${m.rearAlignment>=0?'超前':'已退過'} ${Math.abs(Math.round(m.rearAlignment*100))} cm`}`:`車身角度 ${metrics(car,scene).angle.toFixed(1)}° · 道路側後輪${m.outerRearWheelToLine<0?'距外側線':'已入線'} ${Math.abs(Math.round(m.outerRearWheelToLine*100))} cm`;
   }
   return {title,text:text.replaceAll('車格側',scene.side===1?'右側車格':'左側車格'),landmark,
-    scale:`練習車 ${CAR.length.toFixed(2)} × ${CAR.width.toFixed(2)} m · 車格 ${scene.length.toFixed(1)} × ${scene.target.width.toFixed(1)} m`,
+    scale:`練習車 ${scene.start.spec.length.toFixed(2)} × ${scene.start.spec.width.toFixed(2)} m · 車格 ${scene.length.toFixed(1)} × ${scene.target.width.toFixed(1)} m`,
     clearanceLabel:scene.kind==='garage'?'後方餘裕':'路緣距離',angleLabel:scene.kind==='garage'?'與格線夾角':'車身角度'};
 }
 

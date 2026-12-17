@@ -1,6 +1,6 @@
 {
   "name": "parallel-parking-lab",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -10,6 +10,8 @@
     "start": "node server.js",
     "screenshots": "node tools/capture-cabin.mjs",
     "screenshots:full": "node tools/capture-steps.mjs",
+    "build:fleet": "node tools/build-fleet.mjs",
+    "build:grounds": "blender --background --factory-startup --python-exit-code 1 --python models/grounds.py",
     "build:models": "node tools/build-model.mjs"
   }
 }

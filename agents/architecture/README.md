@@ -2,6 +2,10 @@
 
 慢慢停的即時操作以 [game.js](../../game.js) 的 `frame()` 為入口。[bootstrap.js](../../bootstrap.js) 載入它並在首幀完成後隱藏載入畫面。
 
+## 選車與練習場
+
+[車型](../../fleet.js) 同時供 Blender、物理和駕駛視點使用。[車庫](../../garage.js) 依[各關最高通關分數](../../progress.js) 開放車型。[五站配置](../../grounds.js) 對應 [Three.js 場地](../../scenery.js)。game.js 的 startCourse 會重新開始該關，單獨切換場地會沿用本次練習。
+
 ## 一幀駕駛如何更新
 
 1. `game.js` 讀取排檔、方向、油門及煞車，將輸入、車況、場景與時間步長交給 [advanceSimulation](../../simulation.js)。

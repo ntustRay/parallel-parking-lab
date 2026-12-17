@@ -45,7 +45,20 @@ export function createCockpit(model) {
     group.getObjectByName('mirror-' + side).add(face);
     mirrorFaces[side] = face;
   }
-  group.userData = { rotating, instruments, mirrorFaces, lastKey: '' };
+  const trim = new Map();
+  group.traverse((item) => {
+    if (
+      !item.isMesh ||
+      !['index', 'saddle', 'stitch', 'perforated-suede'].includes(
+        item.material.name,
+      )
+    )
+      return;
+    const name = item.material.name;
+    if (!trim.has(name)) trim.set(name, item.material.clone());
+    item.material = trim.get(name);
+  });
+  group.userData = { rotating, instruments, mirrorFaces, trim, lastKey: '' };
   return group;
 }
 
@@ -86,7 +99,14 @@ function dial(ctx, cx, cy, r, start, end, value, label, color) {
   ctx.strokeStyle = color;
   ctx.lineWidth = 7;
   ctx.beginPath();
-  ctx.arc(cx, cy, r, label === 'km/h' ? start : (start + end) / 2, a, label !== 'km/h' && value < 0.5);
+  ctx.arc(
+    cx,
+    cy,
+    r,
+    label === 'km/h' ? start : (start + end) / 2,
+    a,
+    label !== 'km/h' && value < 0.5,
+  );
   ctx.stroke();
   ctx.lineWidth = 4;
   ctx.lineCap = 'round';
@@ -109,6 +129,20 @@ export function updateCockpit(
   { braking = false, hazards = false } = {},
 ) {
   const data = cabin.userData;
+  if (car.spec && data.vehicle !== car.spec) {
+    data.vehicle = car.spec;
+    const paint = car.spec.paint ?? '#176371';
+    const original = !car.spec.id || car.spec.id === 'sedan';
+    data.trim.get('index')?.color.set(original ? '#e1ab59' : paint);
+    data.trim
+      .get('saddle')
+      ?.color.set(original ? '#824930' : paint)
+      .multiplyScalar(original ? 1 : 0.42);
+    data.trim
+      .get('perforated-suede')
+      ?.color.set(original ? '#5f392c' : '#303942');
+    data.trim.get('stitch')?.color.set(original ? '#c1ab8a' : paint);
+  }
   data.rotating.rotation.z = (-car.steer * STEERING_LOCK * Math.PI) / 180;
   const key = [
     (Math.abs(car.speed) * 3.6).toFixed(1),
@@ -126,7 +160,7 @@ export function updateCockpit(
   const c = data.instruments.ctx;
   const backdrop = c.createLinearGradient(0, 0, 0, 340);
   backdrop.addColorStop(0, '#1c3342');
-  backdrop.addColorStop(.65, '#08121b');
+  backdrop.addColorStop(0.65, '#08121b');
   backdrop.addColorStop(1, '#03080c');
   c.fillStyle = backdrop;
   c.fillRect(0, 0, 960, 340);

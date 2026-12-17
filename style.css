@@ -47,67 +47,93 @@ body.startup-failed{min-height:100dvh;display:grid;place-items:center;overflow:a
 /* The studio view and controls occupy separate columns. Only the settings
    list scrolls, so the primary action remains reachable at short heights. */
 #setup {
-  --gutter: clamp(20px, 2.1vw, 32px);
-  width: min(1096px, 95vw);
-  height: min(708px, 92dvh);
-  padding: 0;
-  border: 0;
-  overflow: hidden;
-  border-radius: 20px;
-  box-shadow: 0 32px 112px #03101d91;
+  --gutter: clamp(18px,2vw,30px);
+  width: min(1140px, 96vw);
+  height: min(758px, 94dvh);
+  padding:0;
+  border:0;
+  overflow:hidden;
+  border-radius:18px;
+  box-shadow:0 32px 112px #03101d91;
 }
 #setup form {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(488px, 49%);
-  grid-template-rows: minmax(0, 1fr);
-  height: 100%;
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(464px,49%);
+  grid-template-rows:minmax(0,1fr);
+  height:100%;
 }
 .showroom {
-  position: relative;
-  isolation: isolate;
-  background: #111f28;
-  color: #f3fafa;
-  overflow: hidden;
+  --edge:clamp(20px,2.5vw,40px);
+  background:#10232e;
+  color:#f3fafa;
+  overflow:hidden;
+  position:relative;
+  display:grid;
+  grid-template-rows:auto 1fr auto auto;
+  padding:var(--edge) var(--edge) 20px;
+  isolation:isolate;
 }
-.showroom img {
-  position: absolute;
-  top: 49%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  z-index: -1;
-  width: 120%;
-  height: auto;
-  mask-image: linear-gradient(transparent, #000 22%, #000 70%, transparent);
+.showroom-brand,.car-title,.lock-status {display:flex;align-items:center;gap:10px}
+.showroom-brand .brand-icon {height:42px;width:42px;font:800 28px/1 'Segoe UI',sans-serif}
+.showroom-brand strong {display:block;font-size:22px;letter-spacing:.13em;line-height:1.18}
+.showroom-brand small {display:block;letter-spacing:.14em;font-size:11px;color:#c3d8de;margin-top:2px}
+#garage-progress {margin-left:auto;color:#b6e7dc;font-size:14px}
+.car-preview {
+  position:relative;
+  z-index:-1;
+  margin:-60px calc(-1 * var(--edge)) -32px;
+  mask-image:linear-gradient(transparent,black 27%,black 72%,transparent);
 }
-.showroom-brand {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  position: absolute;
-  top: 7%;
-  left: 8%;
-  text-shadow: 0 1px 8px #0b2029aa;
-}
-.showroom-brand .brand-icon {
-  display: grid;
-  width: 52px;
-  height: 52px;
-  font: 800 36px/1 'Segoe UI', sans-serif;
-  border-radius: 13px 13px 13px 3px;
-  text-shadow: none;
-}
-.showroom-brand strong {display:block;font-size:28px;letter-spacing:.13em;line-height:1.24}
-.showroom-brand small {display:block;letter-spacing:.19em;font-size:12px;color:#c3d8de;margin-top:4px}
-.dimensions {
-  display: flex;
-  justify-content: space-between;
-  position: absolute;
-  inset: auto 8% 6%;
-  margin: 0;
-}
-.dimensions dt {color:#c1d4db; font-size:13px}
-.dimensions dd {font-size:clamp(21px,2vw,29px);font-weight:600;margin:3px 0 0;font-variant-numeric:tabular-nums}
-.dimensions small {color:var(--accent);font-weight:500;font-size:15px}
+#studio {position:absolute;inset:0;object-fit:cover;width:100%;height:100%;object-position:50% 51%}
+.car-preview.locked {filter:saturate(.72)}
+#setup #vehicle-name {font-size:clamp(24px,2.3vw,34px);margin:0;line-height:1.3}
+#vehicle-number {margin-right:auto;color:#afc7cf;font-size:14px;font-variant-numeric:tabular-nums}
+.car-title button {background:#ffffff0d;border:1px solid #aac9d456;border-radius:50%;height:40px;width:40px;font:26px/1 sans-serif;padding:0 0 4px}
+.car-title button:hover {background:#305264}
+.dimensions {display:flex;margin:16px 0 21px;gap:32px}
+.dimensions div {display:flex;gap:8px;align-items:baseline}
+.dimensions dt {color:#a9c6ca;font-size:12px}
+.dimensions dd {font-weight:600;margin:0;color:#b6cbce;font-size:12px;font-variant-numeric:tabular-nums}
+.dimensions dd span {font-size:18px;color:white}
+#garage {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px}
+#garage button {position:relative;padding:0;overflow:hidden;background:#10232e;border:2px solid transparent;border-radius:8px;aspect-ratio:1.13}
+#garage button[aria-pressed=true] {border-color:var(--accent);box-shadow:0 0 0 2px #77d3c023}
+#garage button:not(.locked) svg {display:none}
+#garage img {width:100%;height:100%;object-fit:cover;display:block}
+#garage .locked img {opacity:.5}
+#garage .locked svg {position:absolute;inset:0;margin:auto;filter:drop-shadow(0 1px 3px #000)}
+.lock-status {justify-content:space-between;min-height:38px;font-size:13px;color:#c2d8dd;margin-top:6px}
+#return-car {padding:3px 0;background:none;color:var(--accent);min-height:34px;text-decoration:underline;text-underline-offset:4px}
+#start:disabled {opacity:.5;cursor:not-allowed}
+.venues {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:2px 0 18px}
+.venues button {font-size:14px;padding:0;background:white;border:1px solid #c8d6db;overflow:hidden;border-radius:9px}
+.venues img {display:block;aspect-ratio:2.35;width:100%;object-fit:cover}
+.venues span {display:block;line-height:34px}
+.venues [aria-pressed=true] {outline:2px solid #12796d;outline-offset:-2px;background:#106b62;color:white}
+.venues [aria-pressed=true] span:before {content:'✓';margin-right:6px}
+.venues button:focus-visible,#garage button:focus-visible,.car-title button:focus-visible {outline:3px solid #f4b25b;outline-offset:2px}
+#travel {display:flex;align-items:center;gap:7px;min-width:0;border:1px solid #60888b70;color:#e1efef;background:#24424e;font-size:13px;padding:6px 10px;min-height:36px}
+#travel svg {color:var(--accent);flex-shrink:0}
+#exercise-label {border-left:1px solid #90aeb588;padding-left:9px}
+#map-dialog {width:520px}
+#map-dialog h2 {margin:0;font-size:22px}
+#map-dialog .subtle {margin:6px 0 15px}
+#station-list {display:grid}
+#station-list button {background:none;padding:13px 10px;text-align:left;display:flex;gap:15px;align-items:center;border-radius:5px}
+#station-list button>span {font-size:14px;color:#50767c;font-variant-numeric:tabular-nums}
+#station-list button>strong {font-size:15px}
+#station-list button>small {margin-left:auto;font-weight:500;color:#486671;font-size:12px}
+#station-list button[aria-pressed=true],#station-list button:hover {background:#dcefe9;color:#095d56}
+#map-garage {width:100%;margin-top:16px;border:1px solid #95b3b7}
+#reward {width:100%;display:flex;align-items:center;gap:14px;padding:0 12px 0 0;overflow:hidden;background:#102f3a;color:#a5f4db;white-space:normal;text-align:left}
+#reward img {width:26%;height:78px;object-fit:cover}
+#result {width:468px;padding:24px 30px}
+#result .score {font-size:64px;margin:8px 0}
+#result p {margin:6px 0 12px;color:#405d66}
+#result h2 {font-size:24px;margin:0}
+#result .result-note {font-size:12px;margin:16px 0;padding:10px}
+#shortcuts h2 {font-size:23px}
+#shortcut-list>div {border-top:1px solid #dbe6e7;padding-top:6px}
 .setup-options {
   min-width: 0;
   display: grid;
@@ -201,46 +227,168 @@ header {background:#10222ffa;border-color:#293e49}
     gap:4px;
   }
   .first-person:not(.show-aids) .brand,
-  .first-person:not(.show-aids) .scene-title {order:-2}
+  .first-person:not(.show-aids) #travel {order:-2}
   .first-person:not(.show-aids) .hud-toggle {margin-left:0}
   .first-person:not(.show-aids) .utility-controls button {background:none;border-color:transparent;color:#d2e1e6;font-size:12px}
   .first-person:not(.show-aids) .utility-controls button:hover {background:#ffffff15}
   .first-person:not(.show-aids) #hazard-toggle.lit {background:var(--amber);color:#1f3342}
 }
-@media(max-width:920px), (max-height:540px) {
-  #setup {width:580px;max-width:calc(100vw - 20px);height:min(840px,96dvh);max-height:96dvh;border-radius:15px}
-  #setup form {grid-template-columns:100%;grid-template-rows:clamp(108px,21dvh,186px) minmax(0,1fr)}
-  .showroom img {width:72%;height:143%;object-fit:cover;object-position:50% 51%;left:auto;right:-5%;top:50%;transform:translateY(-50%);mask-image:linear-gradient(90deg,transparent,#000 23%)}
-  .showroom-brand {top:50%;transform:translateY(-50%);left:5%;gap:9px}
-  .showroom-brand strong {font-size:21px}
-  .showroom-brand small {font-size:10px}
-  .showroom-brand .brand-icon {width:38px;height:38px;font-size:26px}
-  .dimensions {display:none}
-  #setup .modal-top {padding-block:8px 3px}
-  #setup h2 {font-size:20px}
-  .setup-action {padding-block:10px max(12px,env(safe-area-inset-bottom))}
+@media(max-width:1179px) {
+  #exercise-label {display:none}
+  .dimensions {gap:14px}
+  .dimensions div {gap:5px}
+  #garage {gap:4px}
+  #garage button {aspect-ratio:1}
 }
-@media(max-width:570px) {
+@media(max-width:940px) {
   #setup {--gutter:16px}
-  #setup .setup-fields {grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
-  .setup-fields label:nth-child(-n+2) {grid-column:1/-1}
-  #setup select {padding-inline:6px;font-size:13px;margin-top:4px}
-  #setup .course-brief {font-size:12px}
-  #setup .check {min-height:40px}
-  .showroom-brand {display:block}
-  .showroom-brand .brand-icon {display:none}
-  .showroom img {width:79%;right:-7%;height:134%;object-fit:cover}
-  .first-person .gears button[data-shortcut]:after {display:none}
-  .settings-icon {display:none}
+  #setup form {grid-template-columns:minmax(0,1fr) minmax(396px,51%)}
+  .dimensions div {display:grid;gap:1px}
+  .dimensions {justify-content:space-between;max-width:280px}
+  #travel {padding:4px 7px;font-size:12px}
+  #travel svg {display:none}
+  .brand small {display:none}
 }
-@media(max-height:540px) {
-  #setup form {grid-template-rows:minmax(0,1fr)}
-  .showroom {display:none}
-  #setup .modal-top {padding-block:2px}
-  .setup-action {padding-block:7px}
+@media(max-height:660px) {
+  .showroom {padding-block:15px 6px}
+  .showroom-brand .brand-icon {width:32px;height:32px;font-size:22px}
+  .showroom-brand strong {font-size:18px}
+  .showroom-brand small {display:none}
+  .car-preview {margin-block:-24px -12px}
+  #setup #vehicle-name {font-size:22px}
+  .dimensions {margin:6px 0 12px}
+  #garage button {max-height:48px;aspect-ratio:auto;height:44px}
+  #setup .modal-top {padding-block:7px 2px}
+  .setup-action {padding-block:8px}
+  #setup #start {min-height:40px}
+}
+@media(max-height:500px) and (min-width:701px) {
+  #setup {height:96dvh;max-height:96dvh}
+  .showroom {--edge:14px}
+  #garage-progress,#vehicle-number {font-size:12px}
+  .dimensions {gap:12px;margin:4px 0 9px;max-width:none}
+  .dimensions div {display:flex;gap:4px}
+  .dimensions dd span {font-size:13px}
+  #setup #vehicle-name {font-size:18px}
+  .car-title {gap:6px}
+  .car-title button {width:34px;height:34px;min-height:34px}
+  .lock-status {min-height:29px;margin:0;font-size:11px}
+  #return-car {min-height:29px}
+  .venues {margin-bottom:10px}
+  .venues img {aspect-ratio:3}
+  .venues span {line-height:28px}
+  .first-person .coach,.coach {top:auto;bottom:8px;left:calc(26vw + 16px);width:calc(48vw - 32px);min-height:0;max-height:126px;overflow-y:auto}
+  .first-person .coach {bottom:8px;left:calc(26vw + 16px);width:calc(48vw - 32px);top:auto}
+  body:not(.first-person) .coach {bottom:calc(var(--dock) + 29px);max-height:92px}
+  .coach .coach-tools {flex-wrap:wrap}
+  .coach .coach-tools .lesson-controls {display:flex}
+  .coach-head {display:none}
+  .camera button {font-size:10px}
+}
+@media(max-width:770px) and (min-width:701px){
+  header .brand strong,#venue-label {display:none}
+  #travel svg {display:block}
+  #setup form {grid-template-columns:44% minmax(0,1fr)}
+}
+@media(max-width:700px) {
+  #setup {width:540px;max-width:calc(100vw - 14px);height:min(940px,97dvh);max-height:97dvh;border-radius:14px;--gutter:14px}
+  #setup form {grid-template-columns:100%;grid-template-rows:clamp(195px,30dvh,302px) minmax(0,1fr)}
+  .showroom {--edge:14px;padding:14px var(--edge) 4px;display:grid;grid-template-rows:1fr auto;grid-template-columns:1fr}
+  .showroom-brand {position:absolute;inset:12px var(--edge) auto;gap:6px}
+  .showroom-brand strong {font-size:16px}
+  .showroom-brand .brand-icon {width:26px;height:26px;font-size:18px;border-radius:6px}
+  .showroom-brand small,.car-title button,#vehicle-number {display:none}
+  #garage-progress {font-size:11px}
+  .car-preview {position:absolute;inset:0 -5% 18% 28%;margin:0;mask-image:linear-gradient(90deg,transparent,#000 30%)}
+  #studio {mask-image:linear-gradient(transparent,black 26%,black 65%,transparent 93%);object-position:50% 58%}
+  .car-info {align-self:center;margin-top:26px}
+  #setup #vehicle-name {font-size:18px}
+  .dimensions {display:grid;margin:4px 0 10px;gap:1px}
+  .dimensions div {display:flex;align-items:center;gap:8px}
+  .dimensions dt,.dimensions dd,.dimensions dd span {font-size:11px}
+  #garage button {aspect-ratio:auto;height:clamp(38px,5.7dvh,55px);min-height:36px;border-radius:5px}
+  .lock-status {font-size:11px;min-height:31px;margin:0}
+  #return-car {min-height:31px}
+  #setup .modal-top {padding-block:6px 1px}
+  #setup h2 {font-size:19px}
+  .setup-action {padding-block:9px max(10px, env(safe-area-inset-bottom))}
+  #setup .setup-fields {gap:10px}
+  #setup select {padding-inline:6px;font-size:13px;margin-top:4px}
+  #setup .course-brief {font-size:12px;padding:8px 10px}
+  #setup .check {min-height:40px}
+  .venues {gap:7px;margin:2px 0 12px}
+  .venues span {font-size:12px;line-height:29px}
+  #travel {gap:4px;padding-inline:7px;font-size:11px;min-height:36px}
+  #settings svg {display:none}
+  #map-dialog,#result,#shortcuts {padding:15px}
+  #map-dialog h2 {font-size:19px}
+  #reward {font-size:13px}
+  #shortcuts #shortcut-list {grid-template-columns:1fr 1fr;gap:5px 10px}
+  #shortcut-list>div {gap:6px}
+  #shortcut-list dt {min-width:28px}
+  .coach,.first-person .coach {overflow:auto}
+}
+@media(max-width:370px) {
+  .brand-icon {display:none}
+  #travel {padding-inline:4px}
+  .showroom {--edge:10px}
+  .lock-status {font-size:10px}
+}
+@media(max-height:580px) and (max-width:700px) {
+  #setup form {grid-template-rows:146px minmax(0,1fr)}
+  .showroom-brand,.dimensions {display:none}
+  .car-info {margin-top:0}
+  .car-preview {inset:-12% 0 24% 30%}
+  #studio {object-fit:contain}
+  .first-person .coach,.coach {max-height:105px;min-height:0;top:34dvh}
 }
 @media(prefers-reduced-motion:reduce) {#start:hover svg {transform:none}}
 @media(max-width:350px) {
   .first-person .actions,.first-person .steer-adjust {width:calc(100vw - 172px)}
   .first-person .actions kbd {display:none}
+}
+
+/* Leave the sight line above the steering rim clear on narrow phones. */
+@media(max-width:700px) and (min-height:581px) {
+  .first-person .coach {top:auto;bottom:216px;max-height:min(194px,calc(53dvh - 216px));gap:4px;padding:8px}
+  .first-person .coach .coach-head {display:none}
+  .first-person .coach h1 {font-size:14px;margin:0}
+  .first-person .coach-copy {flex-shrink:0;max-height:48px}
+  .first-person .coach p {margin:0}
+  .first-person .coach-tools {padding-top:4px}
+  .first-person .coach #lesson-landmark {margin:0;padding:3px 5px}
+  .first-person .look-controls {top:calc(35dvh + 48px)}
+}
+@media(max-width:700px) and (max-height:730px) {
+  .first-person .coach-copy,.first-person .coach-head {display:none}
+  .first-person .coach {max-height:132px}
+  .first-person .look-controls {top:calc(35dvh - 15px)}
+}
+@media(max-height:500px) and (min-width:701px) {
+  .first-person.rear-camera-open .coach {top:auto;bottom:6px;left:calc(26vw + 16px);width:calc(48vw - 32px)}
+  .first-person .coach .lesson-controls {min-width:0}
+  .first-person .coach .lesson-controls select {padding:2px;width:48px}
+}
+
+@media(max-width:370px) {
+  #setup .setup-fields {grid-template-columns:1fr}
+  #setup .setup-fields label {display:grid;grid-template-columns:70px minmax(0,1fr);align-items:center;gap:6px}
+  #setup .setup-fields select {margin:0}
+}
+@media(min-width:620px) and (max-height:540px) {
+  #map-dialog[open] {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) minmax(264px,1fr);
+    align-items:center;
+    column-gap:20px;
+    width:740px;
+    padding:14px 20px;
+  }
+  #map-dialog .modal-top {grid-column:1/-1}
+  #map-dialog .subtle {font-size:12px;margin:6px 0}
+  #map-venues {margin:0;gap:6px}
+  #map-venues span {font-size:12px}
+  #station-list {grid-column:2;grid-row:2/5}
+  #station-list button {padding:9px;min-height:42px;gap:10px}
+  #map-garage {margin-top:8px}
 }

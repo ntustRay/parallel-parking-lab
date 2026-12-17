@@ -1,17 +1,17 @@
 {
-  "version": "2.3.0",
+  "version": "2.4.0",
   "viewport": {
     "width": 1440,
     "height": 960
   },
   "renderer": "CI Chromium; CPU submission time, not GPU frame time",
-  "samples": 22,
+  "samples": 20,
   "worldUpdatesPerFrame": 1,
   "viewsPerFrame": 4,
-  "medianCpuMs": 18.59999999999127,
-  "p95CpuMs": 28.40000000000873,
-  "maxCalls": 758,
-  "maxTriangles": 542866,
+  "medianCpuMs": 15.099999999627471,
+  "p95CpuMs": 44.700000000186265,
+  "maxCalls": 603,
+  "maxTriangles": 438958,
   "offline": {
     "externalRequests": 0,
     "booted": true

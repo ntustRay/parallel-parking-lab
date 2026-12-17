@@ -1,5 +1,6 @@
 import * as THREE from './vendor/three.module.min.js';
-import { CAR, CABIN } from './vehicle-spec.js';
+import { CAR } from './vehicle-spec.js';
+import { cabinFor } from './fleet.js';
 import { corners } from './physics.js';
 
 // Camera geometry only; viewport bounds are supplied by the DOM adapter.
@@ -20,6 +21,7 @@ export class CameraRig {
     ])
       this[key] = state[key];
     this.scenario = scenario;
+    const spec = car.spec ?? CAR, cabin = cabinFor(spec);
     const p = new THREE.Vector3(car.x, 0, -car.z),
       f = new THREE.Vector3(Math.sin(car.angle), 0, -Math.cos(car.angle)),
       r = new THREE.Vector3(Math.cos(car.angle), 0, Math.sin(car.angle));
@@ -32,9 +34,9 @@ export class CameraRig {
       const sign = this.view === 'mirror-left' ? -1 : 1;
       eye = p
         .clone()
-        .addScaledVector(r, sign * (CAR.width / 2 + 0.13))
-        .addScaledVector(f, CABIN.mirrorForward);
-      eye.y = CABIN.mirrorHeight;
+        .addScaledVector(r, sign * (spec.width / 2 + 0.13))
+        .addScaledVector(f, cabin.mirrorForward);
+      eye.y = cabin.mirrorHeight;
       target = eye
         .clone()
         .addScaledVector(f, -12)
@@ -43,18 +45,18 @@ export class CameraRig {
       horizontalFov = 64;
     } else if (this.view === 'rear') {
       eye = p.clone().addScaledVector(f, -0.6);
-      eye.y = 1.3;
+      eye.y = 1.3 + cabin.lift;
       target = eye.clone().addScaledVector(f, -18);
       target.y = 0.4;
       horizontalFov = 72;
     } else if (this.view === 'driver') {
       eye = p
         .clone()
-        .addScaledVector(r, CABIN.eyeX)
-        .addScaledVector(f, CABIN.eyeForward);
-      eye.y = CABIN.eyeHeight;
+        .addScaledVector(r, cabin.eyeX)
+        .addScaledVector(f, cabin.eyeForward);
+      eye.y = cabin.eyeHeight;
       const yaw = car.angle + this.lookYaw,
-        pitch = CABIN.pitch + this.lookPitch;
+        pitch = cabin.pitch + this.lookPitch;
       target = eye
         .clone()
         .add(
@@ -105,7 +107,7 @@ export class CameraRig {
     } else if (this.view === 'chase') {
       eye = p.clone().addScaledVector(f, -10);
       eye.y = 6.5;
-      target = p.clone().addScaledVector(f, 3);
+      target = p.clone().addScaledVector(f, this.h < 540 ? -0.6 : 1.55);
       horizontalFov = 70;
     } else {
       const points = this.scenario.overviewPoints;

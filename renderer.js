@@ -1,5 +1,5 @@
 import { THREE, createWorld, updateWorld } from './scene.js';
-import { CABIN } from './vehicle-spec.js';
+import { cabinFor } from './fleet.js';
 import { CameraRig } from './camera-rig.js';
 import { overviewLayout, positionWheel } from './render-layout.js';
 import { loadVehicleAssets } from './model-assets.js';
@@ -156,7 +156,14 @@ export class Renderer {
       this.view === 'top' ? overviewLayout(this.h) : null,
     );
     if (this.main && this.view === 'driver')
-      positionWheel(this.camera, car, this.w, this.h, THREE, CABIN);
+      positionWheel(
+        this.camera,
+        car,
+        this.w,
+        this.h,
+        THREE,
+        cabinFor(car.spec),
+      );
   }
   draw(car, scenario, options = {}) {
     this.pointCamera(car);
@@ -230,7 +237,10 @@ export async function createRenderSystem(canvas) {
       system.metrics.frames++;
       system.metrics.worldUpdates++;
       system.metrics.views = 0;
+      const cabin = cabinFor(car.spec);
+      system.cabin.scale.set(cabin.x, 1, cabin.z);
       system.cabin.position.copy(system.player.position);
+      system.cabin.position.y = cabin.lift;
       system.cabin.rotation.y = -car.angle;
       updateCockpit(system.cabin, car, scenario, options);
       const shadowKey = [
